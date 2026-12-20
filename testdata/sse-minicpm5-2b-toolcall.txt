@@ -1,0 +1,487 @@
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"prompt_token_ids":null,"prompt_text":null}
+id: 0
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"好的","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 1
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，用户","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 2
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"想","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 3
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"让我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 4
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"查看","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 5
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" /","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 6
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"etc","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 7
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"/h","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 8
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"ost","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 9
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"name","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 10
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" 中","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 11
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"写","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 12
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"了什么","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 13
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。他们","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 14
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"说","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 15
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"要用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 16
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"工具","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 17
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，别","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 18
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"猜","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 19
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。所以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 20
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 21
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"需要","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 22
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"使用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 23
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"提供的","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 24
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"工具","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 25
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 26
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"让我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 27
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"看看","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 28
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"有哪些","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 29
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"可","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 30
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"用的","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 31
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"工具","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 32
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 33
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 34
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"首先","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 35
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，有","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 36
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" \"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 37
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"read","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 38
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 39
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 40
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"函数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 41
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，它","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 42
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"可以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 43
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"读取","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 44
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"指定","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 45
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"路径","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 46
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"的文件","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 47
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。然后","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 48
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"还有","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 49
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" \"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 50
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"shell","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 51
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 52
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 53
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"函数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 54
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，可以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 55
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"执行","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 56
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"命令","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 57
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 58
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"用户","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 59
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"询问","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 60
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"的是","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 61
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"文件","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 62
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"内容","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 63
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，所以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 64
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"先","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 65
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"调用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 66
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" \"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 67
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"read","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 68
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 69
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 70
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"读取","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 71
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" /","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 72
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"etc","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 73
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"/h","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 74
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"ost","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 75
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"name","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 76
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 77
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"路径","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 78
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。如果","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 79
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"文件","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 80
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"不可","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 81
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 82
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，或者","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 83
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"需要","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 84
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" shell","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 85
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" 命令","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 86
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，但","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 87
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" read","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 88
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 89
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"函数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 90
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"似乎","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 91
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"就是","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 92
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"为此","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 93
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"设计的","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 94
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 95
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"让我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 96
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"确认","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 97
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"一下","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 98
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"参数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 99
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 100
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"read","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 101
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" ","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 102
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"函数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 103
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"需要","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 104
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" \"","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 105
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"path","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 106
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\"，","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 107
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"所以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 108
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 109
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"将","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 110
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"使用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 111
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" path","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 112
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" \"/","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 113
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"etc","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 114
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"/h","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 115
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"ost","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 116
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"name","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 117
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\"。\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 118
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 119
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"等等","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 120
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，但","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 121
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"有时","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 122
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"文件","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 123
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"可能有","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 124
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"特殊","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 125
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"字符","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 126
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，不过","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 127
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"参数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 128
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"描述","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 129
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"说","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 130
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"绝对","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 131
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"路径","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 132
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 133
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"让我","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 134
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"确保","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 135
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"调用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 136
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"正确的","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 137
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"工具","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 138
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。所以","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 139
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"工具","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 140
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"调用","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 141
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"应该是","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 142
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" read","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 143
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"，","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 144
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"参数","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 145
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" path","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 146
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" 为","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 147
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":" /","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 148
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"etc","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 149
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"/h","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 150
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"ost","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 151
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"name","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 152
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"reasoning":"。\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 153
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"content":"\n\n","role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 154
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"tool_calls":[{"id":"chatcmpl-tool-8d87966fba8ae515","type":"function","index":0,"function":{"name":"read"}}],"role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 155
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"path\": \"/etc/hostname\""}}],"role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 156
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"}"}}],"role":"assistant"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+id: 157
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{"content":"","role":"assistant"},"logprobs":null,"finish_reason":"tool_calls","stop_reason":130073,"token_ids":null}]}
+id: 158
+
+data: {"id":"chatcmpl-cGwAkRMWXfr300j0nO4Y3LikexUdMpH4AoPbEzKh","object":"chat.completion.chunk","created":1796920904,"model":"MiniCPM5-2B","choices":[],"usage":{"prompt_tokens":276,"completion_tokens":173,"total_tokens":449,"prompt_tokens_details":{"cached_tokens":0}},"system_fingerprint":"vllm-0.1.dev1+g3775d5fca-f168b3d5"}
+id: 159
+
+data: {"id":"chatcmpl-1796920905947","object":"chat.completion.chunk","created":1796920905,"model":"MiniCPM5-2B","choices":[{"index":0,"delta":{},"finish_reason":null}],"usage":{"prompt_tokens":276,"completion_tokens":173,"total_tokens":449,"reasoning_tokens":86,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0,"image_tokens":0},"cost":0.00002177,"cost_details":{"upstream_inference_cost":0.00002177,"upstream_inference_prompt_cost":0.00000966,"upstream_inference_completions_cost":0.00001211,"total_cost":0.00002177,"input_cost":0.00000966,"output_cost":0.00001211,"cached_input_cost":0,"cache_write_input_cost":0,"request_cost":0,"web_search_cost":0,"image_input_cost":null,"image_output_cost":null,"audio_input_cost":null,"data_storage_cost":0.00000449},"completion_tokens_details":{"reasoning_tokens":86,"image_tokens":0,"audio_tokens":0}},"metadata":{"log_id":"uoCshjJIhpg7N9LFRPK8","organization_id":"oneclick-org-113955","project_id":"oneclick-project-113955","discount":null}}
+id: 160
+
+event: done
+data: [DONE]
+id: 161
+

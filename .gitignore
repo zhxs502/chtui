@@ -1,0 +1,9 @@
+config.json
+*.o
+*.d
+chtui
+.req-*
+.err-*
+sessions/
+mem/
+audit.jsonl

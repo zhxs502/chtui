@@ -1,0 +1,52 @@
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"role":"assistant","content":""},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 0
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"结论","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 1
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"：活","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 2
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"羊只剩","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 3
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":" **0 ","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 4
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"只**。","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 5
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"  \n\n","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 6
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"因为题目明确","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 7
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"说“全死了","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 8
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"”，即所有","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 9
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"羊都死了，所以","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 10
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"活的羊","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 11
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"是 0 只。","role":"assistant"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+id: 12
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{"reasoning_content":null,"role":"assistant"},"logprobs":null,"finish_reason":"stop","matched_stop":1}]}
+id: 13
+
+data: {"id":"37266240262a4b12be2530f9c8cca2f0","object":"chat.completion.chunk","created":1796920540,"model":"DeepSeek-V4-Flash","choices":[],"usage":{"prompt_tokens":22,"completion_tokens":36,"total_tokens":58,"reasoning_tokens":0,"prompt_tokens_details":{"cached_tokens":0}}}
+id: 14
+
+data: {"id":"chatcmpl-1796920545397","object":"chat.completion.chunk","created":1796920545,"model":"DeepSeek-V4-Flash","choices":[{"index":0,"delta":{},"finish_reason":null}],"usage":{"prompt_tokens":22,"completion_tokens":36,"total_tokens":58,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0,"image_tokens":0},"cost":0.00001316,"cost_details":{"upstream_inference_cost":0.00001316,"upstream_inference_prompt_cost":0.00000308,"upstream_inference_completions_cost":0.00001008,"total_cost":0.00001316,"input_cost":0.00000308,"output_cost":0.00001008,"cached_input_cost":0,"cache_write_input_cost":0,"request_cost":0,"web_search_cost":0,"image_input_cost":null,"image_output_cost":null,"audio_input_cost":null,"data_storage_cost":5.800000000000001e-7},"completion_tokens_details":{"reasoning_tokens":0,"image_tokens":0,"audio_tokens":0}},"metadata":{"log_id":"frDGskGaHFtodD5lYN9k","organization_id":"oneclick-org-113955","project_id":"oneclick-project-113955","discount":null}}
+id: 15
+
+event: done
+data: [DONE]
+id: 16
+

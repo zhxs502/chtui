@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"parts":[{"text":"9.9 "}]},"index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":1,"totalTokenCount":21}}
+
+data: {"candidates":[{"content":{"parts":[{"text":"更大。"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":5,"totalTokenCount":25}}
+
