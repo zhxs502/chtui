@@ -12,6 +12,7 @@ typedef struct {
 	char *tool_calls;   /* 原样 JSON 数组文本，直接摊进请求体 */
 	char *tool_call_id; /* role=tool 时指向哪次调用 */
 	char *name;         /* role=tool 时的工具名（gemini 要求） */
+	char *images;       /* 原样 JSON 数组文本：["data:image/png;base64,..."]，没有就是 NULL */
 } msg;
 
 typedef struct {

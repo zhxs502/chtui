@@ -5,10 +5,26 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "compat.h"
 #include "sig.h"
 #include "md.h"
 #include "text.h"
+#include "ui_stream.h"
 #include "util.h"
+
+/* 主线程每 100ms 调一次：检查后台对话有没有新内容/完成（由 main.c 装） */
+static void (*g_tick)(ui *u);
+static void (*g_on_switch)(ui *u, int dir);
+
+void ui_curses_set_tick(void (*fn)(ui *u))
+{
+	g_tick = fn;
+}
+
+void ui_curses_set_switch(void (*fn)(ui *u, int dir))
+{
+	g_on_switch = fn;
+}
 
 #define CP_CODE 1
 #define CP_H1 2
@@ -60,14 +76,14 @@ static int run_width(const char *s)
 
 typedef struct {
 	ui base;
-	transcript tr;
+	ui_stream *view; /* 当前显示的对话的 transcript 缓冲 */
+	ui_stream *own; /* 没绑外部对话时的默认缓冲 */
+	char banner[512]; /* 状态栏横幅（对话编号/模型/运行状态），空则显示 cur->status */
 	int rows, cols;
 	int top;   /* 视口第一行 */
 	int follow; /* 1 = 跟着新内容走 */
 	int throttle_ms;
-	struct timespec last;
-	int status_set;
-	char status[512];
+	long last_ms;
 
 	/* 输入行 */
 	bstr in;
@@ -80,13 +96,13 @@ typedef struct {
 
 	/* "/" 命令菜单 */
 	int menu_n, menu_sel, menu_off;
-	int menu_match[12];
+	int menu_match[24];
 } cui;
 
 /* 输入框里打 / 就弹这个 */
 static const char *k_cmd[] = {"/help", "/id",    "/usage",   "/sessions", "/resume",
 			      "/new",  "/compact", "/fork",  "/regen",    "/policy",
-			      "/del",  "/exit"};
+			      "/del",  "/exit", "/model", "/thinking", "/pull"};
 static const char *k_desc[] = {"看有哪些命令",
 			       "会话 id 和文件路径",
 			       "累计 token 和耗时",
@@ -98,8 +114,21 @@ static const char *k_desc[] = {"看有哪些命令",
 			       "重发某个提问（弹列表）",
 			       "换审批强度 allow/ask/deny",
 			       "删掉一个会话（要确认）",
-			       "退出（^D 也行）"};
+			       "退出（^D 也行）",
+			       "选供应商 / 模型（弹列表）",
+			       "选思考强度 auto/off/low/medium/high",
+			       "向所有供应商拉模型清单（成功才覆盖）"};
 #define NCMD ((int)(sizeof k_cmd / sizeof k_cmd[0]))
+
+/* ncurses 是 getmouse(ev)；PDCursesMod 这版里 getmouse() 是另取按键，事件要用 nc_getmouse */
+static int u_getmouse(MEVENT *ev)
+{
+#ifdef _WIN32
+	return nc_getmouse(ev);
+#else
+	return getmouse(ev);
+#endif
+}
 
 /* ---------- 画 ---------- */
 
@@ -119,11 +148,23 @@ static void draw_status(cui *c)
 	pad[n] = 0;
 	attron(A_REVERSE);
 	mvaddstr(0, 0, pad);
-	if (c->status[0]) {
-		char *m = xasprintf(" %s", c->status);
+	{
+		const char *src = c->banner[0] ? c->banner
+					       : (c->view && c->view->status[0] ? c->view->status : "");
 
-		mvaddstr(0, 0, m);
-		free(m);
+		if (src[0]) {
+			char disp[1024];
+			size_t nb;
+
+			snprintf(disp, sizeof disp, " %s", src);
+			nb = strlen(disp);
+			if (c->cols > 1 && nb > (size_t)c->cols) {
+				nb = (size_t)c->cols - 1;
+				while (nb > 0 && ((unsigned char)disp[nb] & 0xC0) == 0x80) nb--;
+				disp[nb] = 0;
+			}
+			mvaddstr(0, 0, disp);
+		}
 	}
 	attroff(A_REVERSE);
 }
@@ -198,7 +239,7 @@ static void menu_update(cui *c)
 	c->menu_n = 0;
 	if (c->menu_off) return;
 	if (!c->in.len || c->in.s[0] != '/' || memchr(c->in.s, ' ', c->in.len)) return;
-	for (i = 0; i < NCMD && c->menu_n < 12; i++)
+	for (i = 0; i < NCMD && c->menu_n < 24; i++)
 		if (!strncmp(k_cmd[i], c->in.s, c->in.len)) c->menu_match[c->menu_n++] = i;
 	if (c->menu_sel >= c->menu_n) c->menu_sel = c->menu_n ? c->menu_n - 1 : 0;
 	if (c->menu_sel < 0) c->menu_sel = 0;
@@ -210,7 +251,7 @@ static void draw_menu(cui *c)
 	int base;
 
 	if (!n) return;
-	if (n > 12) n = 12;
+	if (n > 24) n = 24;
 	base = c->rows - 1 - n;
 	if (base < 1) base = 1;
 	for (i = 0; i < n; i++) {
@@ -229,14 +270,21 @@ static void draw_menu(cui *c)
 static void draw_now(cui *c)
 {
 	int vis, i, row;
+	ui_stream *st;
 
-	if (c->tr.dirty) tr_rewrap(&c->tr);
+	chtui_lock();
+	st = c->view;
+	if (!st) {
+		chtui_unlock();
+		return;
+	}
+	if (st->tr.dirty) tr_rewrap(&st->tr);
 	/* 整屏重画：不依赖 ncurses 自己对屏幕的记账，免得宽字符边界上留残影 */
 	clearok(stdscr, TRUE);
 	vis = c->rows - 2;
 	if (vis < 1) vis = 1;
-	if (c->follow) c->top = c->tr.ndisp > vis ? c->tr.ndisp - vis : 0;
-	if (c->top > c->tr.ndisp - vis) c->top = iabs_max(0, c->tr.ndisp - vis);
+	if (c->follow) c->top = st->tr.ndisp > vis ? st->tr.ndisp - vis : 0;
+	if (c->top > st->tr.ndisp - vis) c->top = iabs_max(0, st->tr.ndisp - vis);
 	if (c->top < 0) c->top = 0;
 
 	erase();
@@ -247,9 +295,9 @@ static void draw_now(cui *c)
 		row = i + 1;
 		move(row, 0);
 		clrtoeol();
-		if (idx >= c->tr.ndisp) continue;
+		if (idx >= st->tr.ndisp) continue;
 		{
-			const mline *l = &c->tr.disp[idx];
+			const mline *l = &st->tr.disp[idx];
 			int x = 0, k;
 
 			for (k = 0; k < l->n; k++) {
@@ -265,17 +313,17 @@ static void draw_now(cui *c)
 	draw_menu(c);
 	draw_input(c);
 	refresh();
+	chtui_unlock();
 }
 
 static void draw_maybe(cui *c, int force)
 {
-	struct timespec now;
 	long ms;
+	long now = chtui_now_ms();
 
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	ms = (now.tv_sec - c->last.tv_sec) * 1000 + (now.tv_nsec - c->last.tv_nsec) / 1000000;
+	ms = now - c->last_ms;
 	if (!force && ms >= 0 && ms < c->throttle_ms) return;
-	c->last = now;
+	c->last_ms = now;
 	draw_now(c);
 }
 
@@ -285,7 +333,7 @@ static void cu_reasoning(ui *u, const char *s, size_t n)
 {
 	cui *c = (cui *)u;
 
-	tr_add(&c->tr, s, n, ST_REASON);
+	ui_stream_reasoning(c->view, s, n);
 	draw_maybe(c, 0);
 }
 
@@ -293,17 +341,15 @@ static void cu_content(ui *u, const char *s, size_t n)
 {
 	cui *c = (cui *)u;
 
-	tr_add(&c->tr, s, n, ST_TEXT);
+	ui_stream_content(c->view, s, n);
 	draw_maybe(c, 0);
 }
 
 static void cu_tool(ui *u, const char *name, const char *args)
 {
 	cui *c = (cui *)u;
-	char *m = xasprintf("\n\xe2\x9a\x99 %s %s\n", name, args ? args : "");
 
-	tr_add(&c->tr, m, strlen(m), ST_TOOL);
-	free(m);
+	ui_stream_tool(c->view, name, args);
 	draw_maybe(c, 1);
 }
 
@@ -311,23 +357,16 @@ static void cu_result(ui *u, const char *name, const char *args, int ok, const c
 		      const char *out)
 {
 	cui *c = (cui *)u;
-	char *m = xasprintf("  %s %s：%s\n", ok ? "\xe2\x9c\x93" : "\xe2\x9c\x97", name,
-			    note ? note : "");
 
-	(void)args;
-	(void)out;
-	tr_add(&c->tr, m, strlen(m), ok ? ST_TOOL : ST_NOTICE);
-	free(m);
+	ui_stream_result(c->view, name, args, ok, note, out);
 	draw_maybe(c, 1);
 }
 
 static void cu_notice(ui *u, const char *msg)
 {
 	cui *c = (cui *)u;
-	char *m = xasprintf("\n! %s\n", msg);
 
-	tr_add(&c->tr, m, strlen(m), ST_NOTICE);
-	free(m);
+	ui_stream_notice(c->view, msg);
 	draw_maybe(c, 1);
 }
 
@@ -335,24 +374,15 @@ static void cu_status(ui *u, const char *msg)
 {
 	cui *c = (cui *)u;
 
-	tr_flush(&c->tr); /* 一轮结束：把没换行的、没画完的表格吐出来 */
-	snprintf(c->status, sizeof c->status, "%s", msg);
-	c->status_set = 1;
-	tr_add(&c->tr, "\n", 1, ST_TEXT);
+	ui_stream_status(c->view, msg);
 	draw_maybe(c, 1);
 }
 
 static void cu_user(ui *u, const char *text)
 {
 	cui *c = (cui *)u;
-	bstr m;
 
-	bstr_init(&m);
-	bstr_adds(&m, "\n> ");
-	bstr_adds(&m, text);
-	bstr_adds(&m, "\n");
-	tr_add(&c->tr, m.s, m.len, ST_USER);
-	bstr_free(&m);
+	ui_stream_user(c->view, text);
 	draw_maybe(c, 1);
 }
 
@@ -362,11 +392,13 @@ static int cu_confirm(ui *u, const char *msg)
 	char *m = xasprintf("\n! %s  [y/N] ", msg);
 	int ch;
 
-	tr_add(&c->tr, m, strlen(m), ST_NOTICE);
+	ui_stream_add(c->view, m, strlen(m), ST_NOTICE);
 	free(m);
 	draw_now(c);
-	ch = wgetch(stdscr);
-	tr_add(&c->tr, (ch == 'y' || ch == 'Y') ? "y\n" : "n\n", 2, ST_NOTICE);
+	do {
+		ch = wgetch(stdscr); /* wgetch 有 100ms 超时，超时要接着等 */
+	} while (ch == ERR);
+	ui_stream_add(c->view, (ch == 'y' || ch == 'Y') ? "y\n" : "n\n", 2, ST_NOTICE);
 	draw_now(c);
 	return ch == 'y' || ch == 'Y';
 }
@@ -412,7 +444,7 @@ static int cu_pick(ui *u, const char *title, const char **items, int n)
 			if (ch == KEY_MOUSE) {
 				MEVENT ev2;
 
-				getmouse(&ev2);
+				u_getmouse(&ev2);
 				continue;
 			}
 			if (ch == 27 || ch == 'q') return -1;
@@ -444,7 +476,11 @@ static void cu_destroy(ui *u)
 	cui *c = (cui *)u;
 	int i;
 
-	tr_free(&c->tr);
+	if (c->own) {
+		if (c->view == c->own) c->view = NULL;
+		ui_stream_free(c->own);
+		c->own = NULL;
+	}
 	bstr_free(&c->in);
 	for (i = 0; i < c->hn; i++) free(c->hist[i]);
 	free(c->hist);
@@ -469,11 +505,16 @@ static const ui_ops k_curses_ops = {
 
 int ui_curses_ok(void)
 {
+#ifdef _WIN32
+	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return 0;
+	return 1; /* Windows 控制台下 PDCurses 不需要 TERM */
+#else
 	const char *t = getenv("TERM");
 
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return 0;
 	if (!t || !*t || !strcmp(t, "dumb")) return 0;
 	return 1;
+#endif
 }
 
 ui *ui_curses_new(int throttle_ms)
@@ -507,10 +548,14 @@ ui *ui_curses_new(int throttle_ms)
 	noecho();
 	nonl();
 	keypad(stdscr, TRUE);
+	/* 100ms 轮询：Windows 下 PDCurses 不会发 KEY_RESIZE，也是主线程 tick 的心跳 */
+	wtimeout(stdscr, 100);
 	curs_set(1);
 	getmaxyx(stdscr, c->rows, c->cols);
-	tr_init(&c->tr, c->cols - 1);
-	c->status_set = 0;
+	c->own = ui_stream_new();
+	c->view = c->own;
+	c->own->tr.width = c->cols - 1;
+	md_set_width(c->own->tr.md, c->own->tr.width);
 	return &c->base;
 }
 
@@ -524,8 +569,7 @@ void ui_curses_reset(ui *u)
 {
 	cui *c = (cui *)u;
 
-	tr_clear(&c->tr);
-	c->status[0] = 0;
+	ui_stream_reset(c->view);
 	c->top = 0;
 	c->follow = 1;
 	draw_now(c);
@@ -534,33 +578,49 @@ void ui_curses_reset(ui *u)
 void ui_curses_show_sess(ui *u, const sess *ss)
 {
 	cui *c = (cui *)u;
-	int i;
 
-	for (i = 0; i < ss->n; i++) {
-		const smsg *m = &ss->m[i];
+	ui_stream_show_sess(c->view, ss);
+	draw_maybe(c, 1);
+}
 
-		if (!strcmp(m->role, "user")) {
-			bstr b;
+/* 切到另一个对话的缓冲区（st=NULL 回到默认）并重画 */
+void ui_curses_set_view(ui *u, ui_stream *st)
+{
+	cui *c = (cui *)u;
 
-			bstr_init(&b);
-			bstr_adds(&b, "\n> ");
-			bstr_adds(&b, m->content ? m->content : "");
-			bstr_adds(&b, "\n");
-			tr_add(&c->tr, b.s, b.len, ST_USER);
-			bstr_free(&b);
-		} else if (!strcmp(m->role, "assistant") && m->content && *m->content) {
-			tr_add(&c->tr, m->content, strlen(m->content), ST_TEXT);
-			tr_add(&c->tr, "\n", 1, ST_TEXT);
-		} else if (!strcmp(m->role, "tool")) {
-			char *s = xasprintf("  [%s 结果] %s\n", m->name ? m->name : "tool",
-					    m->content ? m->content : "");
-
-			tr_add(&c->tr, s, strlen(s), ST_TOOL);
-			free(s);
+	chtui_lock();
+	c->view = st ? st : c->own;
+	if (c->view && c->cols > 1) {
+		if (c->view->tr.width != c->cols - 1 || c->view->tr.dirty) {
+			c->view->tr.width = c->cols - 1;
+			if (c->view->tr.md) md_set_width(c->view->tr.md, c->view->tr.width);
+			c->view->tr.dirty = 1;
 		}
 	}
-	tr_flush(&c->tr);
-	draw_maybe(c, 1);
+	c->top = 0;
+	c->follow = 1;
+	chtui_unlock();
+	draw_now(c);
+}
+
+void ui_curses_redraw(ui *u)
+{
+	draw_now((cui *)u);
+}
+
+int ui_curses_set_banner(ui *u, const char *text)
+{
+	cui *c = (cui *)u;
+	int changed = 0;
+
+	if (!text) text = "";
+	chtui_lock();
+	if (strcmp(c->banner, text)) {
+		snprintf(c->banner, sizeof c->banner, "%s", text);
+		changed = 1;
+	}
+	chtui_unlock();
+	return changed;
 }
 
 /* ---------- 输入 ---------- */
@@ -608,6 +668,7 @@ char *ui_curses_readline(ui *u)
 			bstr_reset(&c->in);
 			c->cur = 0;
 		}
+		if (g_tick) g_tick(u);
 		draw_now(c);
 		ch = wgetch(stdscr);
 		if (ch == ERR) {
@@ -616,12 +677,39 @@ char *ui_curses_readline(ui *u)
 				bstr_reset(&c->in);
 				c->cur = 0;
 			}
+#ifdef _WIN32
+			if (is_termresized()) {
+				resize_term(0, 0);
+				getmaxyx(stdscr, c->rows, c->cols);
+				c->view->tr.width = c->cols - 1;
+				md_set_width(c->view->tr.md, c->view->tr.width);
+				c->view->tr.dirty = 1;
+				c->follow = 1;
+			}
+#endif
+			continue;
+		}
+#ifdef _WIN32
+		if (ch == 3) { /* PDCurses 把 ^C 当按键送进来 */
+			sig_clear();
+			bstr_reset(&c->in);
+			c->cur = 0;
+			continue;
+		}
+#endif
+		/* 切对话：^T 下一个，F2 下一个，F3 上一个 */
+		if (g_on_switch && (ch == 20 || ch == KEY_F(2))) {
+			g_on_switch(u, 1);
+			continue;
+		}
+		if (g_on_switch && ch == KEY_F(3)) {
+			g_on_switch(u, -1);
 			continue;
 		}
 		if (ch == KEY_MOUSE) {
 			MEVENT ev;
 
-			if (getmouse(&ev) == OK) {
+			if (u_getmouse(&ev) == OK) {
 				int step = c->rows > 8 ? c->rows / 3 : 3;
 
 				if (ev.bstate & (BUTTON4_PRESSED | BUTTON4_CLICKED)) {
@@ -630,7 +718,7 @@ char *ui_curses_readline(ui *u)
 				} else if (ev.bstate & (BUTTON5_PRESSED | BUTTON5_CLICKED)) {
 					int vis = c->rows - 2;
 
-					if (c->top + vis < c->tr.ndisp) {
+					if (c->top + vis < c->view->tr.ndisp) {
 						c->follow = 0;
 						c->top += step;
 					} else {
@@ -642,9 +730,9 @@ char *ui_curses_readline(ui *u)
 		}
 		if (ch == KEY_RESIZE) {
 			getmaxyx(stdscr, c->rows, c->cols);
-			c->tr.width = c->cols - 1;
-			md_set_width(c->tr.md, c->tr.width);
-			c->tr.dirty = 1;
+			c->view->tr.width = c->cols - 1;
+			md_set_width(c->view->tr.md, c->view->tr.width);
+			c->view->tr.dirty = 1;
 			c->follow = 1;
 			continue;
 		}
@@ -775,7 +863,7 @@ char *ui_curses_readline(ui *u)
 			int vis = c->rows - 2;
 			int step = c->rows > 8 ? c->rows / 3 : 3;
 
-			if (c->top + vis < c->tr.ndisp) {
+			if (c->top + vis < c->view->tr.ndisp) {
 				c->follow = 0;
 				c->top += (ch == KEY_NPAGE ? vis : step);
 			} else {
@@ -807,7 +895,7 @@ char *ui_curses_readline(ui *u)
 		if (ch == KEY_NPAGE) {
 			int vis = c->rows - 2;
 
-			if (c->top + vis < c->tr.ndisp) c->top += vis;
+			if (c->top + vis < c->view->tr.ndisp) c->top += vis;
 			else c->follow = 1;
 			continue;
 		}

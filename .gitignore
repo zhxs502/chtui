@@ -7,3 +7,5 @@ chtui
 sessions/
 mem/
 audit.jsonl
+models.json
+*.exe

@@ -3,27 +3,55 @@
 #include <errno.h>
 #include <unistd.h>
 
+#include "compat.h"
 #include "json.h"
 #include "util.h"
 
 static const char k_default[] =
 	"{\n"
-	"  \"api\": {\n"
-	"    \"provider\": \"openai\",\n"
-	"    \"url\": \"https://developer.amd.com.cn/radeon/api/v1/chat/completions\",\n"
-	"    \"model\": \"MiniCPM5-2B\",\n"
-	"    \"key\": \"\",\n"
-	"    \"key_env\": \"CHTUI_API_KEY\",\n"
-	"    \"stream\": true,\n"
-	"    \"timeout\": 300,\n"
-	"    \"max_tokens\": 4096,\n"
-	"    \"headers\": [],\n"
-	"    \"params\": { \"temperature\": 0.7, \"max_tokens\": 4096 }\n"
-	"  },\n"
+	"  \"providers\": [\n"
+	"    {\n"
+	"      \"name\": \"amd\",\n"
+	"      \"type\": \"openai\",\n"
+	"      \"url\": \"https://developer.amd.com.cn/radeon/api/v1/chat/completions\",\n"
+	"      \"key\": \"\",\n"
+	"      \"key_env\": \"CHTUI_API_KEY\",\n"
+	"      \"stream\": true,\n"
+	"      \"timeout\": 300,\n"
+	"      \"max_tokens\": 4096,\n"
+	"      \"headers\": [],\n"
+	"      \"params\": { \"temperature\": 0.7, \"max_tokens\": 4096 },\n"
+	"      \"models\": [\"MiniCPM5-2B\"]\n"
+	"    },\n"
+	"    {\n"
+	"      \"name\": \"deepseek\",\n"
+	"      \"type\": \"openai\",\n"
+	"      \"url\": \"https://api.deepseek.com/v1/chat/completions\",\n"
+	"      \"key_env\": \"DEEPSEEK_API_KEY\",\n"
+	"      \"models\": [\"deepseek-chat\", \"deepseek-reasoner\"]\n"
+	"    },\n"
+	"    {\n"
+	"      \"name\": \"anthropic\",\n"
+	"      \"type\": \"anthropic\",\n"
+	"      \"key_env\": \"ANTHROPIC_API_KEY\",\n"
+	"      \"models\": [\"claude-sonnet-4-5\", \"claude-haiku-4-5\"]\n"
+	"    },\n"
+	"    {\n"
+	"      \"name\": \"gemini\",\n"
+	"      \"type\": \"gemini\",\n"
+	"      \"key_env\": \"GEMINI_API_KEY\",\n"
+	"      \"models\": [\"gemini-2.5-pro\", \"gemini-2.5-flash\"]\n"
+	"    }\n"
+	"  ],\n"
+	"  \"active\": { \"provider\": \"amd\", \"model\": \"MiniCPM5-2B\", \"thinking\": \"auto\" },\n"
 	"  \"prompt\": { \"system\": \"\", \"system_file\": \"\", \"system_dir\": \"mem\",\n"
 	"               \"override\": \"\", \"override_file\": \"\" },\n"
 	"  \"shell\": {\n"
-	"    \"bin\": \"/data/data/com.termux/files/usr/bin/bash\",\n"
+#ifdef _WIN32
+	"    \"bin\": \"cmd.exe\",\n"
+#else
+	"    \"bin\": \"/bin/sh\",\n"
+#endif
 	"    \"prefix\": \"\",\n"
 	"    \"timeout\": 60,\n"
 	"    \"max_output_bytes\": 32768\n"
@@ -33,6 +61,7 @@ static const char k_default[] =
 	"    \"max_rounds\": 25,\n"
 	"    \"read_slice_bytes\": 65536,\n"
 	"    \"read_max_bytes\": 4194304,\n"
+	"    \"read_image_max_bytes\": 5242880,\n"
 	"    \"schema_file\": \"\"\n"
 	"  },\n"
 	"  \"context\": { \"compact_at\": 0.6, \"keep_recent_tokens\": 8000,\n"
@@ -47,27 +76,6 @@ static const char k_default[] =
 	"  },\n"
 	"  \"ui\": { \"show_reasoning\": true, \"throttle_ms\": 30 }\n"
 	"}\n";
-
-static char *path_dir(const char *p)
-{
-	const char *s = strrchr(p, '/');
-
-	if (!s) return xstrdup(".");
-	if (s == p) return xstrdup("/");
-	return xstrndup(p, (size_t)(s - p));
-}
-
-char *cfg_bindir(void)
-{
-	char buf[4096];
-	ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-
-	if (n > 0) {
-		buf[n] = 0;
-		return path_dir(buf);
-	}
-	return xstrdup(getcwd(buf, sizeof buf) ? buf : ".");
-}
 
 /* ---- 取值小工具 ---- */
 
@@ -123,6 +131,26 @@ static void g_list(const jdoc *d, const jsmntok_t *a, char **dst, int max, int *
 	}
 }
 
+/* 把 a 里的字符串全拷出来，替换 *dst 的旧内容 */
+static void set_str_list(const jdoc *d, const jsmntok_t *a, char ***dst, int *n, int max)
+{
+	int i, len = ja_len(a), k = 0;
+	char **v = NULL;
+
+	if (!a || a->type != JSMN_ARRAY) return;
+	if (len > max) len = max;
+	v = xmalloc((size_t)(len ? len : 1) * sizeof *v);
+	for (i = 0; i < len; i++) {
+		const jsmntok_t *e = ja_get(a, i);
+
+		if (e && e->type == JSMN_STRING) v[k++] = jt_dup(d->js, e);
+	}
+	for (i = 0; i < *n; i++) free((*dst)[i]);
+	free(*dst);
+	*dst = v;
+	*n = k;
+}
+
 static char *read_file_all(const char *path)
 {
 	FILE *f = fopen(path, "rb");
@@ -156,11 +184,122 @@ static int write_default(const char *path)
 	return fclose(f);
 }
 
+/* ---- 供应商 ---- */
+
+static void provider_free(provider *p)
+{
+	int i;
+
+	free(p->name);
+	free(p->type);
+	free(p->url);
+	free(p->models_url);
+	free(p->key);
+	free(p->key_env);
+	free(p->params);
+	for (i = 0; i < p->nheaders; i++) free(p->headers[i]);
+	for (i = 0; i < p->nmodels; i++) free(p->models[i]);
+	free(p->models);
+	memset(p, 0, sizeof *p);
+}
+
+static void parse_provider(const jdoc *d, const jsmntok_t *o, provider *p, int idx)
+{
+	const jsmntok_t *a;
+	char *nm;
+
+	memset(p, 0, sizeof *p);
+	nm = g_s(d, o, "name", NULL);
+	if (nm && *nm) {
+		p->name = nm;
+	} else {
+		free(nm);
+		p->name = xasprintf("provider%d", idx);
+	}
+	p->type = g_s(d, o, "type", "openai");
+	p->url = g_s(d, o, "url", "");
+	p->models_url = g_s(d, o, "models_url", "");
+	p->key = g_s(d, o, "key", "");
+	p->key_env = g_s(d, o, "key_env", "");
+	p->params = g_s(d, o, "params", "");
+	if (!p->params) p->params = xstrdup("");
+	p->stream = g_b(d, o, "stream", 1);
+	p->timeout = (int)g_i(d, o, "timeout", 300);
+	p->max_tokens = (int)g_i(d, o, "max_tokens", 4096);
+	g_list(d, arr(d, o, "headers"), p->headers, CFG_MAX_HEADERS, &p->nheaders);
+	a = arr(d, o, "models");
+	set_str_list(d, a, &p->models, &p->nmodels, CFG_MAX_MODELS);
+}
+
+/* 老配置（只有 api）→ 一个隐式供应商 */
+static void legacy_provider(cfg *c, const jdoc *d, const jsmntok_t *api)
+{
+	provider *p = &c->provs[0];
+	int i;
+
+	memset(p, 0, sizeof *p);
+	p->name = xstrdup(c->provider ? c->provider : "default");
+	p->type = xstrdup(c->provider ? c->provider : "openai");
+	p->url = xstrdup(c->url ? c->url : "");
+	p->models_url = xstrdup("");
+	p->key = xstrdup(c->key ? c->key : "");
+	p->key_env = xstrdup(c->key_env ? c->key_env : "CHTUI_API_KEY");
+	p->params = xstrdup(c->params ? c->params : "");
+	p->stream = c->stream;
+	p->timeout = c->timeout;
+	p->max_tokens = c->max_tokens;
+	for (i = 0; i < c->nheaders; i++) p->headers[p->nheaders++] = xstrdup(c->headers[i]);
+	{
+		const jsmntok_t *a = arr(d, api, "models");
+
+		if (a) {
+			set_str_list(d, a, &p->models, &p->nmodels, CFG_MAX_MODELS);
+		} else if (c->model && *c->model) {
+			p->models = xmalloc(sizeof *p->models);
+			p->models[0] = xstrdup(c->model);
+			p->nmodels = 1;
+		}
+	}
+	c->nprovs = 1;
+}
+
+/* models.json 里的清单覆盖内存里的（只覆盖同名供应商） */
+static void merge_models(cfg *c)
+{
+	char *path = xasprintf("%s/models.json", c->bindir ? c->bindir : ".");
+	char *txt = read_file_all(path);
+	jdoc d;
+	int i;
+
+	free(path);
+	if (!txt) return;
+	if (jdoc_parse(&d, txt, strlen(txt)) || d.t->type != JSMN_OBJECT) {
+		free(txt);
+		return;
+	}
+	for (i = 0; i < c->nprovs; i++) {
+		provider *p = &c->provs[i];
+		const jsmntok_t *a = jo_get(d.js, d.t, p->name);
+
+		if (a && a->type == JSMN_ARRAY)
+			set_str_list(&d, a, &p->models, &p->nmodels, CFG_MAX_MODELS);
+	}
+	jdoc_free(&d);
+	free(txt);
+}
+
+int cfg_thinking_ok(const char *s)
+{
+	return s && (!strcmp(s, "auto") || !strcmp(s, "off") || !strcmp(s, "low") ||
+		     !strcmp(s, "medium") || !strcmp(s, "high"));
+}
+
 int cfg_load(cfg *c, const char *bindir)
 {
 	jdoc d;
 	const jsmntok_t *root, *api, *prompt, *sh, *tools, *ctx, *sess, *sec, *ui;
-	char *txt;
+	const jsmntok_t *provs, *active;
+	char *txt, *th, *ap, *am;
 
 	memset(c, 0, sizeof *c);
 	c->bindir = xstrdup(bindir);
@@ -216,13 +355,51 @@ int cfg_load(cfg *c, const char *bindir)
 			c->params = xstrdup("");
 	}
 
+	/* ---- 多供应商 ---- */
+	provs = arr(&d, root, "providers");
+	if (provs && ja_len(provs) > 0) {
+		int i, n = ja_len(provs);
+
+		if (n > CFG_MAX_PROVIDERS) n = CFG_MAX_PROVIDERS;
+		c->provs = xmalloc((size_t)n * sizeof *c->provs);
+		c->nprovs = n;
+		for (i = 0; i < n; i++) parse_provider(&d, ja_get(provs, i), &c->provs[i], i);
+	} else {
+		c->provs = xmalloc(sizeof *c->provs);
+		legacy_provider(c, &d, api);
+	}
+	active = sub(&d, root, "active");
+	ap = g_s(&d, active, "provider", NULL);
+	am = g_s(&d, active, "model", NULL);
+	th = g_s(&d, active, "thinking", NULL);
+	if (!th) th = g_s(&d, root, "thinking", "auto");
+	if (!cfg_thinking_ok(th)) {
+		free(th);
+		th = xstrdup("auto");
+	}
+	c->thinking = th;
+	merge_models(c);
+	{
+		int idx = 0, i;
+
+		if (ap)
+			for (i = 0; i < c->nprovs; i++)
+				if (!strcmp(c->provs[i].name, ap)) {
+					idx = i;
+					break;
+				}
+		cfg_apply_provider(c, idx, am);
+	}
+	free(ap);
+	free(am);
+
 	c->system = g_s(&d, prompt, "system", "");
 	c->system_file = g_s(&d, prompt, "system_file", "");
 	c->system_dir = g_s(&d, prompt, "system_dir", "");
 	c->sys_override = g_s(&d, prompt, "override", "");
 	c->sys_override_file = g_s(&d, prompt, "override_file", "");
 
-	c->shell_bin = g_s(&d, sh, "bin", "/bin/sh");
+	c->shell_bin = g_s(&d, sh, "bin", "sh");
 	c->shell_prefix = g_s(&d, sh, "prefix", "");
 	c->shell_timeout = (int)g_i(&d, sh, "timeout", 60);
 	c->shell_max_out = (size_t)g_i(&d, sh, "max_output_bytes", 32768);
@@ -231,6 +408,7 @@ int cfg_load(cfg *c, const char *bindir)
 	c->max_rounds = (int)g_i(&d, tools, "max_rounds", 25);
 	c->read_slice = (size_t)g_i(&d, tools, "read_slice_bytes", 65536);
 	c->read_max = (size_t)g_i(&d, tools, "read_max_bytes", 4194304);
+	c->read_image_max = (size_t)g_i(&d, tools, "read_image_max_bytes", 5242880);
 	c->schema_file = g_s(&d, tools, "schema_file", "");
 
 	c->compact_at = g_d(&d, ctx, "compact_at", 0.6);
@@ -251,6 +429,176 @@ int cfg_load(cfg *c, const char *bindir)
 
 	jdoc_free(&d);
 	return 0;
+}
+
+int cfg_apply_provider(cfg *c, int idx, const char *model)
+{
+	provider *p;
+	int i;
+
+	if (idx < 0 || idx >= c->nprovs) return -1;
+	p = &c->provs[idx];
+	free(c->provider);
+	c->provider = xstrdup(p->type && *p->type ? p->type : "openai");
+	free(c->url);
+	c->url = xstrdup(p->url ? p->url : "");
+	free(c->model);
+	if (model && *model)
+		c->model = xstrdup(model);
+	else if (p->nmodels > 0)
+		c->model = xstrdup(p->models[0]);
+	else
+		c->model = xstrdup("");
+	free(c->key);
+	c->key = xstrdup(p->key ? p->key : "");
+	free(c->key_env);
+	c->key_env = xstrdup(p->key_env ? p->key_env : "");
+	for (i = 0; i < c->nheaders; i++) free(c->headers[i]);
+	c->nheaders = 0;
+	for (i = 0; i < p->nheaders && i < CFG_MAX_HEADERS; i++)
+		c->headers[c->nheaders++] = xstrdup(p->headers[i]);
+	free(c->params);
+	c->params = xstrdup(p->params ? p->params : "");
+	c->stream = p->stream;
+	c->timeout = p->timeout > 0 ? p->timeout : 300;
+	c->max_tokens = p->max_tokens > 0 ? p->max_tokens : 4096;
+	c->cur_pi = idx;
+	return 0;
+}
+
+static int has_suffix(const char *s, const char *suf)
+{
+	size_t a = strlen(s), b = strlen(suf);
+
+	return a >= b && !strcmp(s + a - b, suf);
+}
+
+/* 去尾斜杠后拼后缀；suf 为 NULL 就不拼 */
+static char *url_trim_join(const char *base, const char *suf)
+{
+	size_t n = strlen(base);
+	char *t;
+
+	while (n > 0 && base[n - 1] == '/') n--;
+	t = xstrndup(base, n);
+	if (suf) {
+		char *r = xasprintf("%s%s", t, suf);
+
+		free(t);
+		return r;
+	}
+	return t;
+}
+
+char *cfg_models_url(const cfg *c)
+{
+	const char *type = c->provider ? c->provider : "openai";
+	const char *url = c->url && *c->url ? c->url : NULL;
+	const char *mu = NULL;
+
+	if (c->cur_pi >= 0 && c->cur_pi < c->nprovs) {
+		provider *p = &c->provs[c->cur_pi];
+
+		if (p->models_url && *p->models_url) mu = p->models_url;
+	}
+	if (mu) return xstrdup(mu);
+	if (!strcmp(type, "anthropic")) {
+		const char *base = url ? url : "https://api.anthropic.com/v1/messages";
+
+		if (has_suffix(base, "/messages")) {
+			char *r = xstrndup(base, strlen(base) - strlen("/messages"));
+			char *o = xasprintf("%s/models", r);
+
+			free(r);
+			return o;
+		}
+		return url_trim_join(base, "/models");
+	}
+	if (!strcmp(type, "gemini")) {
+		char *s, *cut;
+
+		if (!url)
+			return xstrdup("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
+		s = xstrdup(url);
+		cut = strstr(s, ":streamGenerateContent");
+		if (!cut) cut = strstr(s, ":generateContent");
+		if (cut) {
+			char *slash, *r;
+
+			*cut = 0;
+			slash = strrchr(s, '/');
+			if (slash) *slash = 0;
+			r = xasprintf("%s?pageSize=1000", s);
+			free(s);
+			return r;
+		}
+		{
+			char *t = url_trim_join(s, NULL);
+			char *r = has_suffix(t, "/models") ? xasprintf("%s?pageSize=1000", t)
+							   : xasprintf("%s/models?pageSize=1000", t);
+
+			free(t);
+			free(s);
+			return r;
+		}
+	}
+	if (!url) return xstrdup("");
+	if (has_suffix(url, "/chat/completions")) {
+		char *r = xstrndup(url, strlen(url) - strlen("/chat/completions"));
+		char *o = xasprintf("%s/models", r);
+
+		free(r);
+		return o;
+	}
+	if (has_suffix(url, "/models")) return url_trim_join(url, NULL);
+	return url_trim_join(url, "/models");
+}
+
+int cfg_save_models(const cfg *c)
+{
+	char *path = xasprintf("%s/models.json", c->bindir ? c->bindir : ".");
+	char *tmp = xasprintf("%s.tmp", path);
+	FILE *f = fopen(tmp, "wb");
+	bstr b;
+	int i, j, rc = 0;
+
+	if (!f) {
+		free(path);
+		free(tmp);
+		return -1;
+	}
+	bstr_init(&b);
+	bstr_adds(&b, "{\n");
+	for (i = 0; i < c->nprovs; i++) {
+		const provider *p = &c->provs[i];
+
+		bstr_adds(&b, "  ");
+		jw_str(&b, p->name);
+		bstr_adds(&b, ": [");
+		for (j = 0; j < p->nmodels; j++) {
+			if (j) bstr_adds(&b, ", ");
+			jw_str(&b, p->models[j]);
+		}
+		bstr_adds(&b, "],\n");
+	}
+	bstr_adds(&b, "  \"_comment\": \"由 chtui /pull 自动覆盖；删掉本文件就回配置里的初始清单\"\n}\n");
+	if (fwrite(b.s, 1, b.len, f) != b.len) rc = -1;
+	if (fclose(f)) rc = -1;
+	bstr_free(&b);
+	if (!rc && rename(tmp, path)) rc = -1;
+#ifdef _WIN32
+	if (rc) remove(tmp);
+#else
+	if (rc) unlink(tmp);
+#endif
+	free(tmp);
+	free(path);
+	return rc;
+}
+
+char *cfg_bindir(void)
+{
+	return chtui_bindir();
 }
 
 static int is_prov(const cfg *c, const char *name)
@@ -287,6 +635,10 @@ void cfg_free(cfg *c)
 {
 	int i;
 
+	for (i = 0; i < c->nprovs; i++) provider_free(&c->provs[i]);
+	free(c->provs);
+	free(c->thinking);
+	free(c->provider);
 	free(c->url);
 	free(c->model);
 	free(c->key);
@@ -301,6 +653,7 @@ void cfg_free(cfg *c)
 	free(c->shell_bin);
 	free(c->shell_prefix);
 	for (i = 0; i < c->ntools; i++) free(c->tools[i]);
+	free(c->schema_file);
 	free(c->summary_model);
 	free(c->session_dir);
 	for (i = 0; i < c->nroots; i++) free(c->roots[i]);

@@ -48,8 +48,49 @@ int u8_decode(const char *s, size_t n, uint32_t *cp)
 	return need + 1;
 }
 
+#ifdef _WIN32
+/* MinGW 的 wchar_t 只有 16 位，wcwidth 处理不了 emoji；Windows 控制台里自己算。
+ * 大致按 Unicode EastAsianWidth 的 W/F 区段。 */
+static int cp_is_zero(uint32_t cp)
+{
+	if (cp == 0 || cp == 0x200B || cp == 0x200D || cp == 0xFE0F) return 1;
+	if (cp < 32 || (cp >= 0x7f && cp < 0xa0)) return 1;
+	if ((cp >= 0x0300 && cp <= 0x036F) || (cp >= 0x1AB0 && cp <= 0x1AFF) ||
+	    (cp >= 0x1DC0 && cp <= 0x1DFF) || (cp >= 0x20D0 && cp <= 0x20FF) ||
+	    (cp >= 0xFE20 && cp <= 0xFE2F) || (cp >= 0xFE00 && cp <= 0xFE0F))
+		return 1;
+	return 0;
+}
+
+static int cp_is_wide(uint32_t cp)
+{
+	if (cp >= 0x1100 && (cp <= 0x115F || cp == 0x2329 || cp == 0x232A ||
+			     (cp >= 0x231A && cp <= 0x231B) || (cp >= 0x23E9 && cp <= 0x23EC) ||
+			     cp == 0x23F0 || cp == 0x23F3 || (cp >= 0x25FD && cp <= 0x25FE) ||
+			     (cp >= 0x2614 && cp <= 0x2615) || (cp >= 0x2648 && cp <= 0x2653) ||
+			     cp == 0x267F || cp == 0x2693 || cp == 0x26A1 || (cp >= 0x26AA && cp <= 0x26AB) ||
+			     (cp >= 0x26BD && cp <= 0x26BE) || (cp >= 0x26C4 && cp <= 0x26C5) ||
+			     cp == 0x26CE || cp == 0x26D4 || cp == 0x26EA || (cp >= 0x26F2 && cp <= 0x26F3) ||
+			     cp == 0x26F5 || cp == 0x26FA || cp == 0x26FD || cp == 0x2705 ||
+			     (cp >= 0x270A && cp <= 0x270B) || cp == 0x2728 || cp == 0x274C || cp == 0x274E ||
+			     (cp >= 0x2753 && cp <= 0x2755) || cp == 0x2757 || (cp >= 0x2795 && cp <= 0x2797) ||
+			     cp == 0x27B0 || cp == 0x27BF || (cp >= 0x2B1B && cp <= 0x2B1C) || cp == 0x2B50 ||
+			     cp == 0x2B55 || (cp >= 0x2E80 && cp <= 0xA4CF && cp != 0x303F) ||
+			     (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+			     (cp >= 0xFE10 && cp <= 0xFE19) || (cp >= 0xFE30 && cp <= 0xFE6F) ||
+			     (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+			     (cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x20000 && cp <= 0x3FFFD)))
+		return 1;
+	return 0;
+}
+#endif
+
 int u8_width(uint32_t cp)
 {
+#ifdef _WIN32
+	if (cp_is_zero(cp)) return 0;
+	return cp_is_wide(cp) ? 2 : 1;
+#else
 	int w;
 
 	if (cp == 0) return 0;
@@ -57,6 +98,7 @@ int u8_width(uint32_t cp)
 	w = wcwidth((wchar_t)cp);
 	if (w < 0) return 1;
 	return w;
+#endif
 }
 
 int u8_len(const char *s)

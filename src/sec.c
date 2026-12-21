@@ -5,14 +5,21 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "compat.h"
 #include "json.h"
 #include "util.h"
 
 static int (*g_confirm)(const char *msg);
+static _Thread_local int t_quiet;
 
 void sec_set_confirm(int (*fn)(const char *msg))
 {
 	g_confirm = fn;
+}
+
+void sec_thread_quiet(int on)
+{
+	t_quiet = on;
 }
 
 /* 目录边界匹配：/a/b 包含 /a/b 和 /a/b/c，但不包含 /a/bc */
@@ -47,7 +54,7 @@ int sec_check_path(const cfg *cf, int inside, const char *real, char *why, size_
 
 	if (inside) return 1;
 	if (!strcmp(pol, "allow")) return 1;
-	if (!strcmp(pol, "ask") && g_confirm) {
+	if (!strcmp(pol, "ask") && g_confirm && !t_quiet) {
 		char *m = xasprintf("要在沙箱外操作：%s\n允许这一次吗？", real);
 		int yes = g_confirm(m);
 
@@ -81,12 +88,12 @@ void sec_audit(const cfg *cf, const char *name, const char *args, const char *pa
 	if (!cf->audit || !*cf->audit) return;
 	if (!force && inside && !cf->audit_inside) return;
 
-	if (cf->audit[0] == '/')
+	if (chtui_path_abs(cf->audit))
 		snprintf(full, sizeof full, "%s", cf->audit);
 	else
 		snprintf(full, sizeof full, "%s/%s", cf->bindir ? cf->bindir : ".", cf->audit);
 
-	f = fopen(full, "a");
+	f = fopen(full, "ab");
 	if (!f) return;
 
 	bstr_init(&b);

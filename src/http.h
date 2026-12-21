@@ -3,13 +3,14 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <sys/types.h>
 
 #include "cfg.h"
+#include "compat.h"
+#include "util.h"
 
 typedef struct {
-	pid_t pid;
-	FILE *out; /* curl 的 stdout */
+	chtui_child pid; /* POSIX: pid；Windows: 进程 HANDLE */
+	FILE *out;       /* curl 的 stdout */
 	int body_fd, err_fd;
 	char bodypath[512];
 	char errpath[512];
@@ -27,6 +28,10 @@ long http_read(http_conn *c, void *buf, size_t n);
  * 有 stderr 输出时写进 err */
 int http_close(http_conn *c, char *err, size_t errsz);
 
-void http_abort(http_conn *c); /* 中断（kill 子进程） */
+void http_abort(http_conn *c); /* 中断（杀子进程） */
+
+/* 同步 GET，把响应体读进 malloc 出来的 *out。成功返回 0；任何失败（非 2xx、超时、网络）
+ * 返回 -1 并把原因写进 err。cf 用当前生效那家的鉴权头和自定义 headers。 */
+int http_get_text(const cfg *cf, const char *url, bstr *out, char *err, size_t errsz);
 
 #endif

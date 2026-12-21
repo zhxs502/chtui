@@ -11,6 +11,7 @@
 
 #include "api.h"
 #include "cfg.h"
+#include "compat.h"
 #include "hash.h"
 #include "http.h"
 #include "json.h"
@@ -31,6 +32,8 @@ static int test_sess(const char *tmpdir);
 static int test_tools(const char *tmpdir);
 static int test_text(void);
 static int test_parse_multi(void);
+static int test_multi(void);
+static int parse_model_list(const char *js, size_t len, char ***out);
 /* 把一行显示文本拼回普通字符串（自检用） */
 static void ok(int cond, const char *what)
 {
@@ -413,6 +416,46 @@ static int no_confirm(const char *msg)
 	return 0;
 }
 
+/* ---------- 自测用的临时目录清理 ---------- */
+
+static void t_clean_dir(const char *path)
+{
+#ifdef _WIN32
+	WIN32_FIND_DATAA fd;
+	HANDLE h;
+	char pat[700];
+
+	snprintf(pat, sizeof pat, "%s/*", path);
+	h = FindFirstFileA(pat, &fd);
+	if (h != INVALID_HANDLE_VALUE) {
+		do {
+			char sub[700];
+
+			if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+			snprintf(sub, sizeof sub, "%s/%s", path, fd.cFileName);
+			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) t_clean_dir(sub);
+			else DeleteFileA(sub);
+		} while (FindNextFileA(h, &fd));
+		FindClose(h);
+	}
+	RemoveDirectoryA(path);
+#else
+	char *cmd = xasprintf("rm -rf %s", path);
+
+	if (system(cmd)) { }
+	free(cmd);
+#endif
+}
+
+static int t_getpid(void)
+{
+#ifdef _WIN32
+	return (int)_getpid();
+#else
+	return (int)getpid();
+#endif
+}
+
 /* ---------- 会话存档 ---------- */
 
 static int test_sess(const char *tmpdir)
@@ -424,13 +467,8 @@ static int test_sess(const char *tmpdir)
 	FILE *f;
 
 	printf("\n-- 会话存档 --\n");
-	snprintf(dir, sizeof dir, "%s/chtui-sesstest-%d", tmpdir, (int)getpid());
-	{
-		char *cmd = xasprintf("rm -rf %s", dir);
-
-		if (system(cmd)) { }
-		free(cmd);
-	}
+	snprintf(dir, sizeof dir, "%s/chtui-sesstest-%d", tmpdir, t_getpid());
+	t_clean_dir(dir);
 	memset(&fake, 0, sizeof fake);
 	fake.model = "test-model";
 	fake.url = "http://example/x";
@@ -597,12 +635,7 @@ static int test_sess(const char *tmpdir)
 		free(found);
 	}
 
-	{
-		char *cmd = xasprintf("rm -rf %s", dir);
-
-		if (system(cmd)) { }
-		free(cmd);
-	}
+	t_clean_dir(dir);
 	free(real);
 	return 1;
 }
@@ -640,20 +673,21 @@ static int test_tools(const char *tmpdir)
 	char args[2048];
 
 	printf("\n-- 工具（read/write/edit/shell + 哈希守卫）--\n");
-	snprintf(dir, sizeof dir, "%s/chtui-tooltest-%d", tmpdir, (int)getpid());
+	snprintf(dir, sizeof dir, "%s/chtui-tooltest-%d", tmpdir, t_getpid());
 	snprintf(f1, sizeof f1, "%s/a.txt", dir);
 	snprintf(f2, sizeof f2, "%s/b.txt", dir);
 	snprintf(f3, sizeof f3, "%s/c.txt", dir);
-	{
-		char *cmd = xasprintf("rm -rf %s && mkdir -p %s", dir, dir);
-
-		if (system(cmd)) { }
-		free(cmd);
-	}
+	t_clean_dir(dir);
+	mkdir(dir, 0700);
 	memset(&cf, 0, sizeof cf);
 	cf.read_slice = 65536;
 	cf.read_max = 4194304;
+	cf.read_image_max = 5242880;
+#ifdef _WIN32
+	cf.shell_bin = "cmd.exe";
+#else
 	cf.shell_bin = "sh";
+#endif
 	cf.shell_timeout = 1;
 	cf.shell_max_out = 32768;
 	tool_init();
@@ -668,10 +702,12 @@ static int test_tools(const char *tmpdir)
 	snprintf(args, sizeof args, "{\"path\":\"%s\"}", f1);
 	ok(tool_ok(&cf, "read", args), "read：读成功并入守卫");
 	{
-		char *cmd = xasprintf("printf 'zzz' >> %s", f1);
+		FILE *ap = fopen(f1, "ab");
 
-		if (system(cmd)) { }
-		free(cmd);
+		if (ap) {
+			fputs("zzz", ap);
+			fclose(ap);
+		}
 	}
 	snprintf(args, sizeof args, "{\"path\":\"%s\",\"content\":\"新内容\\n\"}", f1);
 	ok(tool_fails(&cf, "write", args, "不一样了"), "write：read 之后文件被外部改了 → 拒绝");
@@ -739,28 +775,68 @@ static int test_tools(const char *tmpdir)
 	snprintf(args, sizeof args, "{\"path\":\"%s/nope.txt\"}", dir);
 	ok(tool_fails(&cf, "read", args, "不存在"), "read：文件不存在 → 报错");
 
-	ok(tool_ok(&cf, "shell", "{\"command\":\"echo hi; exit 3\"}"), "shell：能跑");
+	/* 图片：按扩展名识别，返回 data URL 而不是乱码文本 */
+	{
+		char *img = xasprintf("%s/pic.png", dir);
+		FILE *fp = fopen(img, "wb");
+		tool_res r;
+		static const unsigned char png[] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
+						   0, 0, 0, 0x0d, 'I', 'H', 'D', 'R', 0, 0, 0, 1, 0, 0, 0, 1,
+						   8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0a, 'I',
+						   'D', 'A', 'T', 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+						   0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0, 0, 0, 0x49, 'E',
+						   'N', 'D', 0xae, 0x42, 0x60, 0x82};
+
+		if (fp) {
+			fwrite(png, 1, sizeof png, fp);
+			fclose(fp);
+		}
+		snprintf(args, sizeof args, "{\"path\":\"%s\"}", img);
+		tool_run(&cf, "read", args, &r);
+		ok(r.ok && r.images && strstr(r.images, "\"data:image/png;base64,iVBORw0KGgo") != NULL,
+		   "read：png 当图片读，产出 data URL");
+		ok(r.ok && r.out && strstr(r.out, "读了图片") && strchr(r.out, '\n') == NULL,
+		   "read：图片的文本说明不带乱码");
+		tool_res_free(&r);
+		snprintf(args, sizeof args, "{\"path\":\"%s\",\"content\":\"x\"}", img);
+		ok(tool_ok(&cf, "write", args), "write：看过的图片也能被覆盖（守卫里有哈希）");
+		free(img);
+	}
+
+#ifdef _WIN32
+	{
+		const char *cm_exit3 = "{\"command\":\"echo hi & exit /b 3\"}";
+		const char *cm_err = "{\"command\":\"echo out & echo err 1>&2\"}";
+		const char *cm_slow = "{\"command\":\"ping -n 6 127.0.0.1 >nul\"}";
+#else
+	{
+		const char *cm_exit3 = "{\"command\":\"echo hi; exit 3\"}";
+		const char *cm_err = "{\"command\":\"echo out; echo err 1>&2\"}";
+		const char *cm_slow = "{\"command\":\"sleep 5\"}";
+#endif
+	ok(tool_ok(&cf, "shell", cm_exit3), "shell：能跑");
 	{
 		tool_res r;
 
-		tool_run(&cf, "shell", "{\"command\":\"echo hi; exit 3\"}", &r);
+		tool_run(&cf, "shell", cm_exit3, &r);
 		ok(r.out && strstr(r.out, "hi") && strstr(r.out, "[退出码 3]"),
 		   "shell：stdout 和退出码都在");
 		tool_res_free(&r);
 	}
-	ok(tool_ok(&cf, "shell", "{\"command\":\"echo out; echo err 1>&2\"}"), "shell：stderr 合并");
+	ok(tool_ok(&cf, "shell", cm_err), "shell：stderr 合并");
 	{
 		tool_res r;
-		struct timespec a, b;
+		long a, b;
 		long ms;
 
-		clock_gettime(CLOCK_MONOTONIC, &a);
-		tool_run(&cf, "shell", "{\"command\":\"sleep 5\"}", &r);
-		clock_gettime(CLOCK_MONOTONIC, &b);
-		ms = (b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000;
+		a = chtui_now_ms();
+		tool_run(&cf, "shell", cm_slow, &r);
+		b = chtui_now_ms();
+		ms = b - a;
 		ok(r.out && strstr(r.out, "超时"), "shell：超时被终止");
 		ok(ms < 4000, "shell：超时真的掐断了（没等满 5 秒）");
 		tool_res_free(&r);
+	}
 	}
 	cf.deny[0] = "rm -rf /";
 	cf.ndeny = 1;
@@ -816,8 +892,7 @@ static int test_tools(const char *tmpdir)
 	}
 
 	tool_init();
-	snprintf(f3, sizeof f3, "rm -rf %s", dir);
-	if (system(f3)) { }
+	t_clean_dir(dir);
 	return 1;
 }
 
@@ -828,15 +903,20 @@ static int test_sec(const char *tmpdir)
 	FILE *f;
 
 	printf("\n-- 沙箱 / 审计 --\n");
-	snprintf(root, sizeof root, "%s/chtui-sectest-%d", tmpdir, (int)getpid());
+	snprintf(root, sizeof root, "%s/chtui-sectest-%d", tmpdir, t_getpid());
 	snprintf(in, sizeof in, "%s/a.txt", root);
 	snprintf(out, sizeof out, "%sX/a.txt", root);
 	{
-		char *cmd = xasprintf("rm -rf %s %sX && mkdir -p %s %sX && : > %s", root, root, root,
-				      root, in);
+		char rootx[600];
+		FILE *tf;
 
-		if (system(cmd)) { }
-		free(cmd);
+		snprintf(rootx, sizeof rootx, "%sX", root);
+		t_clean_dir(root);
+		t_clean_dir(rootx);
+		mkdir(root, 0700);
+		mkdir(rootx, 0700);
+		tf = fopen(in, "wb");
+		if (tf) fclose(tf);
 	}
 	memset(&cf, 0, sizeof cf);
 	cf.roots[0] = root;
@@ -925,10 +1005,11 @@ static int test_sec(const char *tmpdir)
 	}
 	unlink(audit);
 	{
-		char *cmd = xasprintf("rm -rf %s %sX", root, root);
+		char rootx[600];
 
-		if (system(cmd)) { }
-		free(cmd);
+		snprintf(rootx, sizeof rootx, "%sX", root);
+		t_clean_dir(root);
+		t_clean_dir(rootx);
 	}
 	return 1;
 }
@@ -980,6 +1061,155 @@ static int test_parse_multi(void)
 	return 1;
 }
 
+/* ---------- 多供应商 / 思考强度 / 图片请求 ---------- */
+
+static void free_names(char **v, int n)
+{
+	int i;
+
+	for (i = 0; i < n; i++) free(v[i]);
+	free(v);
+}
+
+static int test_multi(void)
+{
+	cfg c;
+	msg m[2];
+	bstr b;
+	jdoc d;
+	char *u;
+	char **v = NULL;
+	int n;
+
+	printf("\n-- 多供应商 / 思考强度 / 图片请求 --\n");
+	memset(&c, 0, sizeof c);
+	memset(m, 0, sizeof m);
+	c.provider = "openai";
+	c.url = "https://x/v1/chat/completions";
+	c.model = "m1";
+	c.max_tokens = 4096;
+	c.stream = 1;
+	c.thinking = "auto";
+	m[0] = msg_make("user", "看图");
+	m[0].images = xstrdup("[\"data:image/png;base64,AAAA\"]");
+
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	{
+		int pr = jdoc_parse(&d, b.s, b.len);
+
+		ok(!pr, "OpenAI 图片请求：合法 JSON");
+		if (!pr) jdoc_free(&d);
+	}
+	ok(strstr(b.s, "\"image_url\"") && strstr(b.s, "data:image/png;base64,AAAA"),
+	   "OpenAI 图片请求：user content 里带 image_url");
+	ok(!strstr(b.s, "reasoning_effort"), "OpenAI：thinking=auto 不发 reasoning_effort");
+	bstr_free(&b);
+
+	c.thinking = "high";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	ok(strstr(b.s, "\"reasoning_effort\":\"high\"") != NULL, "OpenAI：thinking=high → reasoning_effort=high");
+	bstr_free(&b);
+	c.thinking = "off";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	ok(strstr(b.s, "\"reasoning_effort\":\"none\"") != NULL, "OpenAI：thinking=off → reasoning_effort=none");
+	bstr_free(&b);
+
+	c.provider = "anthropic";
+	c.url = "";
+	c.model = "claude-x";
+	c.thinking = "high";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	{
+		int pr = jdoc_parse(&d, b.s, b.len);
+
+		ok(!pr, "Anthropic 图片请求：合法 JSON");
+		if (!pr) jdoc_free(&d);
+	}
+	ok(strstr(b.s, "\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}") != NULL,
+	   "Anthropic：high → budget_tokens 16384");
+	ok(strstr(b.s, "\"type\":\"image\"") && strstr(b.s, "\"media_type\":\"image/png\"") &&
+		   strstr(b.s, "\"data\":\"AAAA\""),
+	   "Anthropic 图片请求：image/base64 块");
+	bstr_free(&b);
+	c.thinking = "auto";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	ok(!strstr(b.s, "\"thinking\""), "Anthropic：thinking=auto 不发 thinking");
+	bstr_free(&b);
+
+	c.provider = "gemini";
+	c.model = "gem-x";
+	c.thinking = "medium";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	{
+		int pr = jdoc_parse(&d, b.s, b.len);
+
+		ok(!pr, "Gemini 图片请求：合法 JSON");
+		if (!pr) jdoc_free(&d);
+	}
+	ok(strstr(b.s, "\"thinkingConfig\":{\"thinkingBudget\":8192}") != NULL,
+	   "Gemini：medium → thinkingBudget 8192");
+	ok(strstr(b.s, "\"inlineData\":{\"mimeType\":\"image/png\"") && strstr(b.s, "\"data\":\"AAAA\""),
+	   "Gemini 图片请求：inlineData 块");
+	bstr_free(&b);
+	c.thinking = "auto";
+	bstr_init(&b);
+	api_build_request(&b, &c, m, 1, 1);
+	ok(!strstr(b.s, "thinkingConfig"), "Gemini：thinking=auto 不发 thinkingConfig");
+	bstr_free(&b);
+	msg_free(&m[0]);
+
+	/* 模型列表地址推导 */
+	memset(&c, 0, sizeof c);
+	c.cur_pi = 0;
+	c.nprovs = 0;
+	c.provider = "openai";
+	c.url = "https://api.deepseek.com/v1/chat/completions";
+	u = cfg_models_url(&c);
+	ok_str(u, "https://api.deepseek.com/v1/models", "models_url：openai 的 /chat/completions → /models");
+	free(u);
+	c.provider = "anthropic";
+	c.url = "https://api.anthropic.com/v1/messages";
+	u = cfg_models_url(&c);
+	ok_str(u, "https://api.anthropic.com/v1/models", "models_url：anthropic 的 /messages → /models");
+	free(u);
+	c.provider = "gemini";
+	c.url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse";
+	c.model = "gemini-2.5-pro";
+	u = cfg_models_url(&c);
+	ok_str(u, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+	       "models_url：gemini 从 streamGenerateContent 地址推回 /models");
+	free(u);
+	c.url = "";
+	u = cfg_models_url(&c);
+	ok_str(u, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+	       "models_url：gemini 默认地址");
+	free(u);
+
+	/* 拉回来的清单解析 */
+	{
+		const char *oa = "{\"object\":\"list\",\"data\":[{\"id\":\"m-a\"},{\"id\":\"m-b\"}]}";
+		const char *gm = "{\"models\":[{\"name\":\"models/gemini-x\"},{\"name\":\"models/gemini-y\"}]}";
+		const char *bad = "{\"error\":{\"message\":\"nope\"}}";
+
+		n = parse_model_list(oa, strlen(oa), &v);
+		ok(n == 2 && !strcmp(v[0], "m-a") && !strcmp(v[1], "m-b"), "模型清单：data[].id");
+		free_names(v, n);
+		n = parse_model_list(gm, strlen(gm), &v);
+		ok(n == 2 && !strcmp(v[0], "gemini-x") && !strcmp(v[1], "gemini-y"),
+		   "模型清单：Gemini models[].name，去掉 models/ 前缀");
+		free_names(v, n);
+		n = parse_model_list(bad, strlen(bad), &v);
+		ok(n < 0, "模型清单：错误响应解析不出清单（不覆盖）");
+	}
+	return 1;
+}
+
 static int cmd_selftest(void)
 {
 	char *bindir = cfg_bindir();
@@ -993,16 +1223,30 @@ static int cmd_selftest(void)
 	test_text();
 	if (g_fail) goto out;
 	{
-		const char *t = getenv("TMPDIR");
+#ifdef _WIN32
+		const char *t0 = getenv("TEMP");
+#else
+		const char *t0 = getenv("TMPDIR");
+#endif
+		char tb[600], *q;
 
-		test_sess(t && *t ? t : "/tmp");
-		if (!g_fail) test_tools(t && *t ? t : "/tmp");
-		if (!g_fail) test_sec(t && *t ? t : "/tmp");
+#ifdef _WIN32
+		snprintf(tb, sizeof tb, "%s", t0 && *t0 ? t0 : ".");
+#else
+		snprintf(tb, sizeof tb, "%s", t0 && *t0 ? t0 : "/tmp");
+#endif
+		for (q = tb; *q; q++)
+			if (*q == '\\') *q = '/'; /* 自测里路径要塞进 JSON 字符串，反斜杠得换成正斜杠 */
+		test_sess(tb);
+		if (!g_fail) test_tools(tb);
+		if (!g_fail) test_sec(tb);
 	}
 	if (g_fail) goto out;
 	test_fixtures();
 	if (g_fail) goto out;
 	test_parse_multi();
+	if (g_fail) goto out;
+	test_multi();
 out:
 	free(bindir);
 	printf("\n%s（%d 项失败）\n", g_fail ? "失败" : "全部通过", g_fail);
@@ -1053,7 +1297,7 @@ static char *read_whole_file(const char *path)
 static char *cfg_path(const cfg *cf, const char *p)
 {
 	if (!p || !*p) return NULL;
-	if (p[0] == '/') return xstrdup(p);
+	if (chtui_path_abs(p)) return xstrdup(p);
 	return xasprintf("%s/%s", cf->bindir ? cf->bindir : ".", p);
 }
 
@@ -1239,21 +1483,13 @@ static void show_tools(ui *u, stream_acc *acc)
 			acc->tc[i].args ? acc->tc[i].args : "");
 }
 
-static long elapsed_ms(struct timespec *a)
-{
-	struct timespec b;
-
-	clock_gettime(CLOCK_MONOTONIC, &b);
-	return (b.tv_sec - a->tv_sec) * 1000L + (b.tv_nsec - a->tv_nsec) / 1000000L;
-}
-
 /* 一次线上往返：拼 body → 请求 → 显示 → 填 rep。0 成功，-1 失败，-2 被打断 */
 static int do_request(cfg *cf, msg *msgs, int n, ui *u, api_reply *rep, char *err, size_t errsz)
 {
 	int cstat, is_sse;
 	http_conn hc;
 	bstr body, raw;
-	struct timespec t0;
+	long t0;
 	long r;
 	char buf[8192];
 	stream_acc acc;
@@ -1266,7 +1502,7 @@ static int do_request(cfg *cf, msg *msgs, int n, ui *u, api_reply *rep, char *er
 	if (getenv("CHTUI_DUMP"))
 		fprintf(stderr, "--- 请求体 (%d 条消息) ---\n%s\n---\n", n, body.s);
 
-	clock_gettime(CLOCK_MONOTONIC, &t0);
+	t0 = chtui_now_ms();
 	if (http_open(&hc, cf, body.s, body.len, err, errsz)) {
 		bstr_free(&body);
 		return -1;
@@ -1301,7 +1537,7 @@ static int do_request(cfg *cf, msg *msgs, int n, ui *u, api_reply *rep, char *er
 
 			if (sr) ctx.bad = 1;
 		}
-		rep->ms = elapsed_ms(&t0);
+		rep->ms = chtui_now_ms() - t0;
 		cstat = http_close(&hc, err, errsz);
 		sacc_finish(&acc);
 		if (sig_hit()) {
@@ -1352,7 +1588,7 @@ static int do_request(cfg *cf, msg *msgs, int n, ui *u, api_reply *rep, char *er
 		bstr_init(&raw);
 		bstr_addn(&raw, buf, (size_t)r);
 		while ((r = http_read(&hc, buf, sizeof buf)) > 0) bstr_addn(&raw, buf, (size_t)r);
-		rep->ms = elapsed_ms(&t0);
+		rep->ms = chtui_now_ms() - t0;
 		cstat = http_close(&hc, err, errsz);
 		if (sig_hit()) {
 			bstr_free(&raw);
@@ -1419,6 +1655,7 @@ static int exec_tools(cfg *cf, sess *ss, ui *u, const char *tool_calls)
 		tm.content = tr.out ? tr.out : "";
 		tm.tool_call_id = id;
 		tm.name = name;
+		tm.images = tr.images;
 		if (ss) sess_add(ss, &tm);
 
 		tool_res_free(&tr);
@@ -1468,10 +1705,10 @@ static char *make_summary(cfg *cf, const char *sys, const char *text, long keep,
 			 keep > 0 ? "后面最近的对话会原样保留，你只需要总结前面这部分。" : "", text);
 	msgs[0].role = xstrdup("system");
 	msgs[0].content = xstrdup(sys && *sys ? sys : "你是一个精确的对话摘要器。");
-	msgs[0].tool_calls = msgs[0].tool_call_id = msgs[0].name = NULL;
+	msgs[0].tool_calls = msgs[0].tool_call_id = msgs[0].name = msgs[0].images = NULL;
 	msgs[1].role = xstrdup("user");
 	msgs[1].content = body;
-	msgs[1].tool_calls = msgs[1].tool_call_id = msgs[1].name = NULL;
+	msgs[1].tool_calls = msgs[1].tool_call_id = msgs[1].name = msgs[1].images = NULL;
 
 	if (cf->summary_model && *cf->summary_model) cf->model = cf->summary_model;
 	if (!do_request(cf, msgs, 2, u, &rep, err, errsz)) {
@@ -1663,13 +1900,10 @@ static int cmd_ask(const char *prompt)
 		free(bindir);
 		return 1;
 	}
-	if (!cfg_apikey(&cf)) {
-		fprintf(stderr, "chtui: 没有 API key。在 %s 里填 api.key，或设环境变量 %s\n",
-			cf.path, cf.key_env);
-		cfg_free(&cf);
-		free(bindir);
-		return 1;
-	}
+	if (!cfg_apikey(&cf))
+		fprintf(stderr,
+			"chtui: 提示：供应商 %s 没有配 key（config.json 的 key 或环境变量 %s）；本地无鉴权服务可忽略\n",
+			cf.cur_pi >= 0 ? cf.provs[cf.cur_pi].name : "?", cf.key_env);
 	sys = build_system(&cf);
 	ss = sess_create(NULL, NULL, &cf, sys); /* 内存会话：不落盘，但工具循环照走 */
 	u = ui_plain_new(STDOUT_FILENO, isatty(STDOUT_FILENO));
@@ -1814,13 +2048,281 @@ static int pick_regen(ui *u, sess *ss)
 	return sel;
 }
 
+/* ---------- 多供应商 / 模型 / 思考强度 ---------- */
+
+static const char *k_think_vals[] = {"auto", "off", "low", "medium", "high"};
+static const char *k_think_help[] = {
+	"不指定，各家默认",
+	"关（OpenAI 发 none / Gemini 发 0 / Anthropic 不发）",
+	"低：Anthropic 1024 / Gemini 1024",
+	"中：Anthropic 4096 / Gemini 8192",
+	"高：Anthropic 16384 / Gemini 24576",
+};
+
+static void show_thinking(cfg *cf, ui *u)
+{
+	char *m = xasprintf("思考强度：%s（auto / off / low / medium / high，只改本次运行）", cf->thinking);
+
+	ui_notice(u, m);
+	free(m);
+}
+
+static int set_thinking(cfg *cf, ui *u, const char *v)
+{
+	char *m;
+
+	if (!cfg_thinking_ok(v)) {
+		ui_notice(u, "只能是 auto / off / low / medium / high");
+		return -1;
+	}
+	free(cf->thinking);
+	cf->thinking = xstrdup(v);
+	m = xasprintf("思考强度换成 %s（下一条请求生效）", v);
+	ui_notice(u, m);
+	free(m);
+	return 0;
+}
+
+static void cmd_thinking(cfg *cf, ui *u, const char *arg)
+{
+	const char *items[5];
+	char buf[5][200];
+	int i, sel;
+
+	if (arg && *arg) {
+		set_thinking(cf, u, arg);
+		return;
+	}
+	if (!isatty(STDIN_FILENO)) {
+		show_thinking(cf, u);
+		return;
+	}
+	for (i = 0; i < 5; i++) {
+		snprintf(buf[i], sizeof buf[i], "%s  %s%s", k_think_vals[i], k_think_help[i],
+			 !strcmp(cf->thinking, k_think_vals[i]) ? "   ← 当前" : "");
+		items[i] = buf[i];
+	}
+	sel = ui_pick(u, "选思考强度？", items, 5);
+	if (sel >= 0) set_thinking(cf, u, k_think_vals[sel]);
+}
+
+static void apply_model_choice(cfg *cf, ui *u, int pi, int mi)
+{
+	provider *p = &cf->provs[pi];
+	char *m;
+
+	if (cfg_apply_provider(cf, pi, p->nmodels > mi ? p->models[mi] : "")) return;
+	m = xasprintf("已切到 %s / %s%s（下一条请求生效）", p->name, cf->model,
+		      cfg_apikey(cf) ? "" : "（这家没配 key）");
+	ui_notice(u, m);
+	free(m);
+}
+
+static void cmd_model(cfg *cf, ui *u, const char *arg)
+{
+	int i, j, n = 0, k;
+	int *pis, *mis;
+	const char **items;
+	char **buf;
+	int sel;
+
+	if (arg && *arg) {
+		/* 直接点名：provider/model；或者只写模型名（要唯一） */
+		const char *slash = strchr(arg, '/');
+		int find_i = -1, find_j = -1, hits = 0;
+
+		for (i = 0; i < cf->nprovs; i++)
+			for (j = 0; j < cf->provs[i].nmodels; j++) {
+				int ok;
+
+				if (slash) {
+					size_t pn = (size_t)(slash - arg);
+
+					ok = strlen(cf->provs[i].name) == pn &&
+					     !strncmp(cf->provs[i].name, arg, pn) &&
+					     !strcmp(cf->provs[i].models[j], slash + 1);
+				} else {
+					ok = !strcmp(cf->provs[i].models[j], arg);
+				}
+				if (ok) {
+					find_i = i;
+					find_j = j;
+					hits++;
+				}
+			}
+		if (hits == 1) {
+			apply_model_choice(cf, u, find_i, find_j);
+		} else {
+			char *m = xasprintf("没找到唯一的模型「%s」。直接写 供应商/模型，例如 amd/MiniCPM5-2B", arg);
+
+			ui_notice(u, m);
+			free(m);
+		}
+		return;
+	}
+	for (i = 0; i < cf->nprovs; i++) n += cf->provs[i].nmodels;
+	if (!n) {
+		ui_notice(u, "所有供应商的模型清单都是空的。先 /pull 拉一遍，或编辑 config.json 的 providers[].models");
+		return;
+	}
+	pis = xmalloc((size_t)n * sizeof *pis);
+	mis = xmalloc((size_t)n * sizeof *mis);
+	items = xmalloc((size_t)n * sizeof *items);
+	buf = xmalloc((size_t)n * sizeof *buf);
+	k = 0;
+	for (i = 0; i < cf->nprovs; i++)
+		for (j = 0; j < cf->provs[i].nmodels; j++) {
+			int cur = (i == cf->cur_pi && !strcmp(cf->provs[i].models[j], cf->model));
+
+			buf[k] = xasprintf("%s / %s%s", cf->provs[i].name, cf->provs[i].models[j],
+					   cur ? "   ← 当前" : "");
+			items[k] = buf[k];
+			pis[k] = i;
+			mis[k] = j;
+			k++;
+		}
+	if (!isatty(STDIN_FILENO)) {
+		char *m;
+
+		for (k = 0; k < n; k++) ui_notice(u, items[k]);
+		m = xasprintf("当前 %s / %s，思考强度 %s。非交互模式请用 /model 供应商/模型 直接切",
+			      cf->cur_pi >= 0 ? cf->provs[cf->cur_pi].name : "?", cf->model,
+			      cf->thinking);
+		ui_notice(u, m);
+		free(m);
+	} else {
+		char *t = xasprintf("选模型（当前 %s / %s）",
+				    cf->cur_pi >= 0 ? cf->provs[cf->cur_pi].name : "?", cf->model);
+
+		sel = ui_pick(u, t, items, n);
+		free(t);
+		if (sel >= 0 && sel < n) apply_model_choice(cf, u, pis[sel], mis[sel]);
+	}
+	for (k = 0; k < n; k++) free(buf[k]);
+	free(buf);
+	free(items);
+	free(mis);
+	free(pis);
+}
+
+static void add_model_name(char ***arr, int *n, int *cap, const char *s)
+{
+	int i;
+
+	if (!s || !*s) return;
+	for (i = 0; i < *n; i++)
+		if (!strcmp((*arr)[i], s)) return;
+	if (*n == *cap) {
+		*cap = *cap ? *cap * 2 : 16;
+		*arr = xrealloc(*arr, (size_t)*cap * sizeof **arr);
+	}
+	(*arr)[(*n)++] = xstrdup(s);
+}
+
+/* 解析拉模型清单的响应：OpenAI/Anthropic 的 data[].id，Gemini 的 models[].name。
+ * 返回模型个数；-1 = 不是预期的 JSON 或没有清单字段 */
+static int parse_model_list(const char *js, size_t len, char ***out)
+{
+	jdoc d;
+	const jsmntok_t *a;
+	int i, n = 0, cap = 0;
+	char **arr = NULL;
+
+	if (!js || !len || jdoc_parse(&d, js, len)) return -1;
+	a = jo_get(d.js, d.t, "data");
+	if (!a || a->type != JSMN_ARRAY) a = jo_get(d.js, d.t, "models");
+	if (!a || a->type != JSMN_ARRAY) {
+		jdoc_free(&d);
+		return -1;
+	}
+	for (i = 0; i < ja_len(a); i++) {
+		const jsmntok_t *e = ja_get(a, i);
+		const jsmntok_t *v = e;
+		char *s;
+
+		if (e->type == JSMN_OBJECT) {
+			v = jo_get(d.js, e, "id");
+			if (!v || v->type != JSMN_STRING) v = jo_get(d.js, e, "name");
+		}
+		if (!v || v->type != JSMN_STRING) continue;
+		s = jt_dup(d.js, v);
+		if (!strncmp(s, "models/", 7)) add_model_name(&arr, &n, &cap, s + 7);
+		else add_model_name(&arr, &n, &cap, s);
+		free(s);
+	}
+	jdoc_free(&d);
+	*out = arr;
+	return n;
+}
+
+/* /pull：挨个问每家的模型清单；谁成功谁覆盖，失败的原样不动；成功的落到 models.json */
+static void cmd_pull(cfg *cf, ui *u)
+{
+	int i, ok_any = 0, save_pi = cf->cur_pi;
+	char *save_model = xstrdup(cf->model ? cf->model : "");
+	bstr rep;
+	char *msg;
+
+	bstr_init(&rep);
+	for (i = 0; i < cf->nprovs; i++) {
+		provider *p = &cf->provs[i];
+		char *url, errbuf[512];
+		bstr body;
+		int rc, nmod, j;
+
+		cfg_apply_provider(cf, i, p->nmodels > 0 ? p->models[0] : "");
+		url = cfg_models_url(cf);
+		errbuf[0] = 0;
+		rc = http_get_text(cf, url, &body, errbuf, sizeof errbuf);
+		if (rc) {
+			char *e = preview(errbuf, 140);
+
+			bstr_addf(&rep, "\n  ✗ %s：%s —— 保留原来 %d 个", p->name, e, p->nmodels);
+			free(e);
+		} else {
+			char **nv = NULL;
+
+			nmod = parse_model_list(body.s ? body.s : "", body.len, &nv);
+			if (nmod <= 0) {
+				bstr_addf(&rep, "\n  ✗ %s：响应里没有模型清单 —— 保留原来 %d 个",
+					  p->name, p->nmodels);
+			} else {
+				for (j = 0; j < p->nmodels; j++) free(p->models[j]);
+				free(p->models);
+				p->models = nv;
+				p->nmodels = nmod;
+				ok_any = 1;
+				bstr_addf(&rep, "\n  ✓ %s：%d 个模型（已覆盖）", p->name, nmod);
+			}
+			bstr_free(&body);
+		}
+		free(url);
+	}
+	if (save_pi >= 0 && save_pi < cf->nprovs) cfg_apply_provider(cf, save_pi, save_model);
+	free(save_model);
+	if (ok_any) {
+		if (cfg_save_models(cf) == 0)
+			bstr_adds(&rep, "\n  已写入 models.json（下次启动直接生效）");
+		else
+			bstr_adds(&rep, "\n  警告：模型清单已更新，但写 models.json 失败");
+	} else {
+		bstr_adds(&rep, "\n  全部失败，模型清单没有任何改动");
+	}
+	msg = xasprintf("拉取模型清单：%s", rep.s ? rep.s : "");
+	ui_notice(u, msg);
+	free(msg);
+	bstr_free(&rep);
+}
+
 static void print_help(ui *u)
 {
 	ui_notice(u,
 		  "/id · /usage · /sessions 列会话 · /resume [id] 切会话 · /new 新会话\n"
 		  "/compact 压缩 · /fork [N] 分叉 · /regen [N] 重发 · /del 删会话\n"
 		  "/policy allow|ask|deny 换审批强度 · /exit 退出\n"
-		  "   /resume /fork /regen /del 不带参数就弹列表让你选");
+		  "/model [供应商/模型] 选模型 · /thinking [auto|off|low|medium|high] 思考强度\n"
+		  "/pull 向所有供应商拉模型清单，成功的覆盖（写 models.json），失败的不动\n"
+		  "   /resume /fork /regen /del /model /thinking 不带参数就弹列表让你选");
 }
 
 /* 返回 1 表示该退出了 */
@@ -2014,7 +2516,719 @@ static int slash_cmd(const char *cmd, cfg *cf, sess **pss, ui *u, const char *sy
 		free(text);
 		return 0;
 	}
+	if (!strcmp(cmd, "/model") || !strncmp(cmd, "/model ", 7)) {
+		cmd_model(cf, u, cmd[6] == ' ' ? cmd + 7 : NULL);
+		return 0;
+	}
+	if (!strcmp(cmd, "/thinking") || !strncmp(cmd, "/thinking ", 10)) {
+		const char *a = cmd[9] == ' ' ? cmd + 10 : NULL;
+
+		while (a && *a == ' ') a++;
+		cmd_thinking(cf, u, a);
+		return 0;
+	}
+	if (!strcmp(cmd, "/pull")) {
+		cmd_pull(cf, u);
+		return 0;
+	}
 	print_help(u);
+	return 0;
+}
+
+/* ---------- TUI 多对话：每个对话一个后台线程，主线程负责输入和画当前对话 ---------- */
+
+#define CONV_MAX 12
+
+typedef struct {
+	sess *ss;
+	ui_stream *st;
+	volatile int running, cancel, finished;
+	volatile int done_seq;
+	volatile uintptr_t child;
+	int id;
+	int notified_seq;
+	unsigned notified_rev;
+#ifdef _WIN32
+	uintptr_t th;
+#else
+	pthread_t th;
+#endif
+	int thread_ok;
+} conv;
+
+static conv *g_list[CONV_MAX];
+static int g_nconv, g_curconv, g_next_conv_id;
+static cfg *g_mcfg;
+static const char *g_msys;
+static const char *g_mdir;
+static ui *g_mui;
+static volatile int g_exit_armed;
+
+typedef struct {
+	conv *cv;
+	char *text;
+} conv_job;
+
+static void mconv_join(conv *cv)
+{
+	if (!cv || !cv->thread_ok) return;
+#ifdef _WIN32
+	WaitForSingleObject((HANDLE)cv->th, INFINITE);
+	CloseHandle((HANDLE)cv->th);
+#else
+	pthread_join(cv->th, NULL);
+#endif
+	cv->thread_ok = 0;
+}
+
+static void mconv_cancel(conv *cv)
+{
+	uintptr_t ch;
+
+	chtui_lock();
+	if (!cv->running) {
+		chtui_unlock();
+		return;
+	}
+	cv->cancel = 1;
+	ch = cv->child;
+	chtui_unlock();
+	if (ch) {
+#ifdef _WIN32
+		TerminateProcess((HANDLE)ch, 1);
+#else
+		kill((pid_t)ch, SIGTERM);
+#endif
+	}
+}
+
+#ifdef _WIN32
+static unsigned __stdcall mconv_worker(void *arg)
+#else
+static void *mconv_worker(void *arg)
+#endif
+{
+	conv_job *j = arg;
+	conv *cv = j->cv;
+
+	/* 这个线程的“中断标记/当前子进程”绑到对话自己的字段；
+	 * 需要确认的沙箱外操作在后台一律拒绝；工具守卫表也是线程各自的 */
+	sig_thread_bind(&cv->cancel, &cv->child);
+	sec_thread_quiet(1);
+	tool_init();
+	run_turn(g_mcfg, cv->ss, (ui *)cv->st, g_msys, j->text, NULL);
+	tool_init();
+	chtui_lock();
+	cv->running = 0;
+	cv->finished = 1;
+	cv->done_seq++;
+	cv->child = 0;
+	chtui_unlock();
+	sig_thread_bind(NULL, NULL);
+	sec_thread_quiet(0);
+	free(j->text);
+	free(j);
+#ifdef _WIN32
+	return 0;
+#else
+	return NULL;
+#endif
+}
+
+static int mconv_start(conv *cv, const char *text)
+{
+	conv_job *j = xmalloc(sizeof *j);
+
+	j->cv = cv;
+	j->text = xstrdup(text);
+	chtui_lock();
+	cv->running = 1;
+	cv->cancel = 0;
+	cv->finished = 0;
+	cv->child = 0;
+	chtui_unlock();
+#ifdef _WIN32
+	cv->th = _beginthreadex(NULL, 0, mconv_worker, j, 0, NULL);
+	if (!cv->th) {
+#else
+	if (pthread_create(&cv->th, NULL, mconv_worker, j)) {
+#endif
+		chtui_lock();
+		cv->running = 0;
+		chtui_unlock();
+		free(j->text);
+		free(j);
+		return -1;
+	}
+	cv->thread_ok = 1;
+	return 0;
+}
+
+static conv *mconv_new(sess *ss)
+{
+	conv *cv;
+
+	if (g_nconv >= CONV_MAX) return NULL;
+	cv = xmalloc(sizeof *cv);
+	memset(cv, 0, sizeof *cv);
+	cv->ss = ss;
+	cv->st = ui_stream_new();
+	cv->id = ++g_next_conv_id;
+	cv->notified_rev = 0;
+	if (ss && ss->n > 0) ui_stream_show_sess(cv->st, ss);
+	g_list[g_nconv++] = cv;
+	return cv;
+}
+
+static void mconv_view(int idx)
+{
+	conv *cv;
+
+	if (g_nconv <= 0) return;
+	if (idx < 0) idx = 0;
+	if (idx >= g_nconv) idx = g_nconv - 1;
+	g_curconv = idx;
+	cv = g_list[idx];
+	cv->notified_seq = cv->done_seq;
+	ui_curses_set_view(g_mui, cv->st);
+}
+
+static void mconv_key_switch(ui *u, int dir)
+{
+	(void)u;
+	if (g_nconv <= 1) return;
+	mconv_view((g_curconv + dir + g_nconv) % g_nconv);
+}
+
+/* 去掉第 idx 个对话（它必须已经停下并 join 过） */
+static void mconv_drop(int idx)
+{
+	conv *cv = g_list[idx];
+	int i;
+
+	if (cv->thread_ok) {
+		if (cv->running) return;
+		mconv_join(cv);
+	}
+	ui_curses_set_view(g_mui, NULL); /* 先把屏幕从它的缓冲上摘下来 */
+	chtui_lock();
+	for (i = idx; i < g_nconv - 1; i++) g_list[i] = g_list[i + 1];
+	g_list[g_nconv - 1] = NULL;
+	g_nconv--;
+	if (g_curconv >= g_nconv) g_curconv = g_nconv - 1;
+	chtui_unlock();
+	sess_free(cv->ss);
+	ui_stream_free(cv->st);
+	free(cv);
+}
+
+/* 每 100ms：看看后台对话有没有新内容/完成，更新横幅与通知，必要时重画 */
+static void mconv_tick(ui *u)
+{
+	char banner[512];
+	int need = 0, i;
+	conv *cur;
+
+	chtui_lock();
+	if (g_nconv <= 0) {
+		chtui_unlock();
+		return;
+	}
+	cur = g_list[g_curconv];
+	for (i = 0; i < g_nconv; i++) {
+		conv *cv = g_list[i];
+
+		if (cv == cur) {
+			cv->notified_seq = cv->done_seq;
+			continue;
+		}
+		if (cv->done_seq != cv->notified_seq && !cv->running) {
+			char *m;
+
+			cv->notified_seq = cv->done_seq;
+			m = xasprintf("对话 %d 的回复好了（^T 或 F2 切过去看）", cv->id);
+			ui_stream_notice(cur->st, m);
+			free(m);
+			need = 1;
+		}
+	}
+	if (cur->st->rev != cur->notified_rev) {
+		cur->notified_rev = cur->st->rev;
+		need = 1;
+	}
+	snprintf(banner, sizeof banner, "[%s] 对话 %d/%d · %s · 思考 %s · ^T/F2 切下一个 · F3 上一个",
+		 cur->running ? "运行中" : "空闲", g_curconv + 1, g_nconv,
+		 g_mcfg->model && *g_mcfg->model ? g_mcfg->model : "(无模型)",
+		 g_mcfg->thinking ? g_mcfg->thinking : "auto");
+	chtui_unlock();
+	if (ui_curses_set_banner(u, banner)) need = 1;
+	if (need) ui_curses_redraw(u);
+}
+
+static void print_tui_help(ui *u)
+{
+	ui_notice(u,
+		  "多对话：输入一句就直接发出去，回复在后台跑；这期间可以 /new 开别的对话，^T/F2 切下一个，F3 切上一个\n"
+		  "/switch [序号|会话id片段] 弹列表/直接切 · /close 关当前对话（要没在跑）\n"
+		  "/cancel 取消当前对话正在跑的请求（^C 只是清空输入）\n"
+		  "/id · /usage · /sessions 列存档 · /resume [id] 把存档作为对话打开 · /new 新对话\n"
+		  "/compact 压缩 · /fork [N] 分叉成新对话 · /regen [N] 重回某次提问（存后台跑） · /del 删存档\n"
+		  "/policy allow|ask|deny · /model · /thinking · /pull\n"
+		  "/exit：有对话在跑时要再输一次才全停并退出\n"
+		  "后台对话里遇到需要确认的沙箱外操作一律拒绝（没人看着）；工具守卫表每个对话各自独立");
+}
+
+/* 处理 TUI 里的 / 命令。返回 1 = 退出 */
+static int mconv_slash(const char *cmd, ui *u)
+{
+	cfg *cf = g_mcfg;
+	conv *cur = g_list[g_curconv];
+	sess *ss = cur->ss;
+	char *m;
+	int i, any_run = 0;
+
+	chtui_lock();
+	for (i = 0; i < g_nconv; i++)
+		if (g_list[i]->running) any_run = 1;
+	chtui_unlock();
+
+	if (!strcmp(cmd, "/exit") || !strcmp(cmd, "/quit") || !strcmp(cmd, "/q")) {
+		if (any_run && !g_exit_armed) {
+			g_exit_armed = 1;
+			ui_notice(u, "还有对话在后台跑。再输一次 /exit 就全部取消并退出（也可以等它们跑完）");
+			return 0;
+		}
+		return 1;
+	}
+	g_exit_armed = 0;
+	if (!strcmp(cmd, "/cancel") || !strcmp(cmd, "/stop")) {
+		if (!cur->running) {
+			ui_notice(u, "当前对话没有在跑");
+			return 0;
+		}
+		mconv_cancel(cur);
+		m = xasprintf("已请求取消对话 %d…（等它把这一轮收尾）", cur->id);
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strcmp(cmd, "/next")) {
+		if (g_nconv > 1) mconv_view((g_curconv + 1) % g_nconv);
+		return 0;
+	}
+	if (!strcmp(cmd, "/prev")) {
+		if (g_nconv > 1) mconv_view((g_curconv - 1 + g_nconv) % g_nconv);
+		return 0;
+	}
+	if (!strcmp(cmd, "/switch") || !strncmp(cmd, "/switch ", 8)) {
+		const char *arg = cmd[7] == ' ' ? cmd + 8 : NULL;
+
+		while (arg && *arg == ' ') arg++;
+		if (arg && *arg) {
+			int idx = -1;
+
+			if (arg[0] >= '0' && arg[0] <= '9') idx = atoi(arg) - 1;
+			else
+				for (i = 0; i < g_nconv; i++)
+					if (g_list[i]->ss->id && strstr(g_list[i]->ss->id, arg)) {
+						idx = i;
+						break;
+					}
+			if (idx >= 0 && idx < g_nconv) mconv_view(idx);
+			else ui_notice(u, "没这个对话序号 / 会话 id 片段（/switch 不带参数可弹列表）");
+		} else {
+			const char **items = xmalloc((size_t)g_nconv * sizeof *items);
+			char **buf = xmalloc((size_t)g_nconv * sizeof *buf);
+			int sel;
+
+			chtui_lock();
+			for (i = 0; i < g_nconv; i++) {
+				conv *cv = g_list[i];
+
+				buf[i] = xasprintf("%d.  %-8s %s%s", cv->id,
+						   cv->running ? "[运行中]" : "[空闲]",
+						   (cv->ss && cv->ss->title && *cv->ss->title)
+							   ? cv->ss->title
+							   : (cv->ss && cv->ss->id ? cv->ss->id : "新对话"),
+						   i == g_curconv ? "   ← 当前" : "");
+				items[i] = buf[i];
+			}
+			chtui_unlock();
+			sel = ui_pick(u, "切到哪个对话？", items, g_nconv);
+			for (i = 0; i < g_nconv; i++) free(buf[i]);
+			free(buf);
+			free(items);
+			if (sel >= 0 && sel < g_nconv) mconv_view(sel);
+		}
+		return 0;
+	}
+	if (!strcmp(cmd, "/new")) {
+		sess *n;
+
+		if (g_nconv >= CONV_MAX) {
+			ui_notice(u, "对话太多了（这个版本上限 12 个），/close 几个再开");
+			return 0;
+		}
+		n = sess_create(g_mdir, NULL, cf, g_msys);
+		mconv_new(n);
+		mconv_view(g_nconv - 1);
+		m = xasprintf("新对话 %d（%s）。原来的对话留在后台，^T 切过去",
+			      g_list[g_curconv]->id, n->id);
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strcmp(cmd, "/close")) {
+		int oldid = cur->id;
+
+		if (cur->running) {
+			ui_notice(u, "当前对话还在跑；先 /cancel，等它停下再 /close");
+			return 0;
+		}
+		mconv_drop(g_curconv);
+		if (g_nconv == 0) {
+			sess *nss = sess_create(g_mdir, NULL, cf, g_msys);
+
+			mconv_new(nss);
+		}
+		mconv_view(g_curconv < 0 ? 0 : g_curconv);
+		m = xasprintf("已关闭对话 %d%s", oldid, g_nconv == 1 ? "（开了个新的空对话）" : "");
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strcmp(cmd, "/model") || !strncmp(cmd, "/model ", 7)) {
+		if (any_run) {
+			ui_notice(u, "还有对话在跑；全局模型/思考强度现在不能换（等结束或 /cancel）");
+			return 0;
+		}
+		cmd_model(cf, u, cmd[6] == ' ' ? cmd + 7 : NULL);
+		return 0;
+	}
+	if (!strcmp(cmd, "/thinking") || !strncmp(cmd, "/thinking ", 10)) {
+		const char *a = cmd[9] == ' ' ? cmd + 10 : NULL;
+
+		if (any_run) {
+			ui_notice(u, "还有对话在跑；全局模型/思考强度现在不能换（等结束或 /cancel）");
+			return 0;
+		}
+		while (a && *a == ' ') a++;
+		cmd_thinking(cf, u, a);
+		return 0;
+	}
+	if (!strcmp(cmd, "/pull")) {
+		if (any_run) {
+			ui_notice(u, "还有对话在跑；先等它们结束再 /pull");
+			return 0;
+		}
+		cmd_pull(cf, u);
+		return 0;
+	}
+	if (!strcmp(cmd, "/id")) {
+		m = xasprintf("对话 %d%s\n  会话 %s\n  父会话 %s\n  文件 %s%s", cur->id,
+			      cur->running ? "（运行中）" : "", ss->id,
+			      ss->parent ? ss->parent : "无", ss->path ? ss->path : "(内存)",
+			      ss->has_cm ? "\n  已压缩过一段" : "");
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strcmp(cmd, "/usage")) {
+		m = xasprintf("累计 输入 %ld · 输出 %ld · 共 %ld · %ldms · %d 条消息 · 上轮输入 %ld",
+			      ss->ptok, ss->ctok, ss->ttok, ss->ms_total, ss->n, ss->last_prompt);
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strcmp(cmd, "/sessions")) {
+		char *t = sess_list_text(g_mdir);
+
+		ui_notice(u, t);
+		free(t);
+		return 0;
+	}
+	if (!strcmp(cmd, "/compact")) {
+		if (any_run) {
+			ui_notice(u, "有对话在跑的时候不压缩（摘要请求会动全局模型字段）");
+			return 0;
+		}
+		do_compact(cf, ss, u, g_msys, 0);
+		return 0;
+	}
+	if (!strncmp(cmd, "/fork", 5)) {
+		int upto;
+		sess *n;
+		char err2[512];
+
+		if (cur->running) {
+			ui_notice(u, "当前对话还在跑，先等它结束或 /cancel");
+			return 0;
+		}
+		if (cmd[5] == ' ') upto = atoi(cmd + 6);
+		else upto = pick_fork_point(u, ss);
+		if (upto < 0) return 0;
+		if (g_nconv >= CONV_MAX) {
+			ui_notice(u, "对话太多了（上限 12）");
+			return 0;
+		}
+		n = sess_fork(ss, upto, cf, err2, sizeof err2);
+		if (!n) {
+			ui_notice(u, err2);
+			return 0;
+		}
+		mconv_new(n);
+		mconv_view(g_nconv - 1);
+		m = xasprintf("分叉出对话 %d：%s（父 %s，%d 条消息）", g_list[g_curconv]->id, n->id,
+			      ss->id, n->n);
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strncmp(cmd, "/regen", 6)) {
+		int nth;
+		char err2[512], *text;
+
+		if (cur->running) {
+			ui_notice(u, "当前对话还在跑，先等它结束或 /cancel");
+			return 0;
+		}
+		nth = cmd[6] == ' ' ? atoi(cmd + 7) : 0;
+		if (nth < 1) {
+			int pick = pick_regen(u, ss);
+
+			if (pick < 0) return 0;
+			nth = pick + 1;
+		}
+		text = sess_regen(ss, nth - 1, err2, sizeof err2);
+		if (!text) {
+			ui_notice(u, err2);
+			return 0;
+		}
+		m = xasprintf("回到第 %d 个提问之前重发（原文件已备份成 .bak-*）", nth);
+		ui_notice(u, m);
+		free(m);
+		ui_stream_reset(cur->st);
+		ui_stream_show_sess(cur->st, ss);
+		ui_stream_user(cur->st, text);
+		if (mconv_start(cur, text)) ui_notice(u, "开线程失败");
+		free(text);
+		return 0;
+	}
+	if (!strncmp(cmd, "/resume", 7)) {
+		const char *key = cmd[7] == ' ' ? cmd + 8 : NULL;
+		char *p;
+		sess *n;
+		char err2[512];
+		int found = -1, k2;
+
+		if (key) p = sess_find(g_mdir, key);
+		else p = pick_session(u, ss, g_mdir, "切到哪个会话？");
+		if (!p) {
+			m = xasprintf("找不到会话 %s（/sessions 看看有哪些）", key ? key : "?");
+			ui_notice(u, m);
+			free(m);
+			return 0;
+		}
+		for (k2 = 0; k2 < g_nconv; k2++)
+			if (g_list[k2]->ss->path && !strcmp(g_list[k2]->ss->path, p)) {
+				found = k2;
+				break;
+			}
+		if (found >= 0) {
+			free(p);
+			mconv_view(found);
+			return 0;
+		}
+		if (g_nconv >= CONV_MAX) {
+			free(p);
+			ui_notice(u, "对话太多了（上限 12），先 /close 一个");
+			return 0;
+		}
+		n = sess_load(p, err2, sizeof err2);
+		free(p);
+		if (!n) {
+			ui_notice(u, err2);
+			return 0;
+		}
+		mconv_new(n);
+		mconv_view(g_nconv - 1);
+		m = xasprintf("打开 %s（%d 条消息，累计 %ld token）", n->id, n->n, n->ttok);
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	if (!strncmp(cmd, "/del", 4)) {
+		char *p, *disp;
+		int is_cur;
+
+		if (cur->running) {
+			ui_notice(u, "当前对话还在跑，先等它结束或 /cancel 再 /del");
+			return 0;
+		}
+		if (cmd[4] == ' ') p = sess_find(g_mdir, cmd + 5);
+		else p = pick_session(u, ss, g_mdir, "删哪个会话？");
+		if (!p) {
+			ui_notice(u, "没选到会话");
+			return 0;
+		}
+		is_cur = ss->path && !strcmp(ss->path, p);
+		disp = xasprintf("真的要删掉这个会话吗？%s\n  %s\n\n删了就找不回来（.bak-* 备份不动）",
+				 is_cur ? "（就是当前这个，删完会开一个新的）" : "", p);
+		if (!ui_confirm(u, disp)) {
+			ui_notice(u, "已取消");
+			free(disp);
+			free(p);
+			return 0;
+		}
+		free(disp);
+		if (unlink(p)) {
+			m = xasprintf("删不掉：%s", strerror(errno));
+			ui_notice(u, m);
+			free(m);
+			free(p);
+			return 0;
+		}
+		if (is_cur) {
+			mconv_drop(g_curconv);
+			if (g_nconv == 0) {
+				sess *nss = sess_create(g_mdir, NULL, cf, g_msys);
+
+				mconv_new(nss);
+			}
+			mconv_view(g_curconv < 0 ? 0 : g_curconv);
+		}
+		m = xasprintf("删了 %s%s", p, is_cur ? "（当前已换成新对话）" : "");
+		ui_notice(u, m);
+		free(m);
+		free(p);
+		return 0;
+	}
+	if (!strncmp(cmd, "/policy", 7)) {
+		const char *v = cmd[7] == ' ' ? cmd + 8 : NULL;
+
+		if (!v) {
+			m = xasprintf("当前审批强度：%s（allow / ask / deny）", cf->outside_policy);
+			ui_notice(u, m);
+			free(m);
+			return 0;
+		}
+		if (any_run) {
+			ui_notice(u, "有对话在跑的时候不改审批策略");
+			return 0;
+		}
+		if (strcmp(v, "allow") && strcmp(v, "ask") && strcmp(v, "deny")) {
+			ui_notice(u, "只能是 allow、ask 或 deny");
+			return 0;
+		}
+		free(cf->outside_policy);
+		cf->outside_policy = xstrdup(v);
+		m = xasprintf("沙箱外操作现在：%s%s", v, !strcmp(v, "allow") ? "（后台对话仍会拒绝需确认的操作）" : "");
+		ui_notice(u, m);
+		free(m);
+		return 0;
+	}
+	print_tui_help(u);
+	return 0;
+}
+
+static int cmd_chat_tui(cfg *cf, const char *dir, const char *sys, const char *resume)
+{
+	ui *u;
+	sess *first = NULL;
+	char err[512];
+	int i;
+
+	g_mcfg = cf;
+	g_msys = sys;
+	g_mdir = dir;
+	g_nconv = 0;
+	g_curconv = 0;
+	g_next_conv_id = 0;
+	g_exit_armed = 0;
+	if (resume) {
+		char *p = sess_find(dir, resume);
+
+		if (!p) {
+			fprintf(stderr, "chtui: 找不到会话 %s（试 --sessions 看有哪些）\n", resume);
+			return 1;
+		}
+		first = sess_load(p, err, sizeof err);
+		free(p);
+		if (!first) {
+			fprintf(stderr, "chtui: %s\n", err);
+			return 1;
+		}
+	}
+	tool_init();
+	u = ui_curses_new(cf->throttle_ms);
+	g_mui = u;
+	ui_curses_set_tick(mconv_tick);
+	ui_curses_set_switch(mconv_key_switch);
+	if (!first) first = sess_create(dir, NULL, cf, sys);
+	mconv_new(first);
+	mconv_view(0);
+	{
+		char *m = xasprintf("%s %s · 模型 %s · 对话 1 · 直接打字就发，回复在后台；^T 切对话，/new 开新对话",
+				    resume ? "续上" : "新会话", first->id, cf->model);
+
+		ui_notice(u, m);
+		free(m);
+	}
+	for (;;) {
+		char *line = ui_curses_readline(u);
+		conv *cur;
+
+		if (!line) break;
+		if (!*line) {
+			free(line);
+			continue;
+		}
+		if (line[0] == '/') {
+			int rc = mconv_slash(line, u);
+
+			free(line);
+			if (rc) break;
+			continue;
+		}
+		cur = g_list[g_curconv];
+		if (cur->running) {
+			ui_notice(u, "当前对话还在回复中。等它完成、/cancel，或者 /new 开一个新对话同时在后台等。");
+			free(line);
+			continue;
+		}
+		ui_stream_user(cur->st, line);
+		if (mconv_start(cur, line)) ui_notice(u, "开线程失败");
+		free(line);
+	}
+	/* 退出：取消所有还在跑的并等它们收尾，避免半截文件/野线程 */
+	chtui_lock();
+	for (i = 0; i < g_nconv; i++)
+		if (g_list[i]->running) {
+			g_list[i]->cancel = 1;
+			if (g_list[i]->child) {
+				uintptr_t ch = g_list[i]->child;
+
+#ifdef _WIN32
+				TerminateProcess((HANDLE)ch, 1);
+#else
+				kill((pid_t)ch, SIGTERM);
+#endif
+			}
+		}
+	chtui_unlock();
+	for (i = 0; i < g_nconv; i++) mconv_join(g_list[i]);
+	ui_curses_set_tick(NULL);
+	ui_curses_set_switch(NULL);
+	ui_curses_end(u);
+	ui_destroy(u);
+	g_mui = NULL;
+	for (i = 0; i < g_nconv; i++) {
+		sess_free(g_list[i]->ss);
+		ui_stream_free(g_list[i]->st);
+		free(g_list[i]);
+		g_list[i] = NULL;
+	}
+	g_nconv = 0;
 	return 0;
 }
 
@@ -2033,17 +3247,26 @@ static int cmd_chat(const char *resume)
 		free(bindir);
 		return 1;
 	}
-	if (!cfg_apikey(&cf)) {
-		fprintf(stderr, "chtui: 没有 API key。在 %s 里填 api.key，或设环境变量 %s\n",
-			cf.path, cf.key_env);
-		cfg_free(&cf);
-		free(bindir);
-		return 1;
-	}
-	dir = (cf.session_dir && cf.session_dir[0] == '/')
+	if (!cfg_apikey(&cf))
+		fprintf(stderr,
+			"chtui: 提示：供应商 %s 没有配 key（config.json 的 key 或环境变量 %s）；本地无鉴权服务可忽略\n",
+			cf.cur_pi >= 0 ? cf.provs[cf.cur_pi].name : "?", cf.key_env);
+	dir = (cf.session_dir && chtui_path_abs(cf.session_dir))
 		      ? xstrdup(cf.session_dir)
 		      : xasprintf("%s/%s", bindir, cf.session_dir ? cf.session_dir : "sessions");
+	{
+		char *q;
+
+		for (q = dir; *q; q++)
+			if (*q == '\\') *q = '/';
+	}
 	sys = build_system(&cf);
+
+	/* TUI 才有同时多对话；非终端/管道仍走下面的单对话同步循环 */
+	if (ui_curses_ok() && !getenv("CHTUI_PLAIN")) {
+		ret = cmd_chat_tui(&cf, dir, sys, resume);
+		goto out;
+	}
 
 	if (resume) {
 		char *p = sess_find(dir, resume);
@@ -2151,9 +3374,15 @@ static int cmd_sessions(void)
 		free(bindir);
 		return 1;
 	}
-	dir = (cf.session_dir && cf.session_dir[0] == '/')
+	dir = (cf.session_dir && chtui_path_abs(cf.session_dir))
 		      ? xstrdup(cf.session_dir)
 		      : xasprintf("%s/%s", bindir, cf.session_dir ? cf.session_dir : "sessions");
+	{
+		char *q;
+
+		for (q = dir; *q; q++)
+			if (*q == '\\') *q = '/';
+	}
 	sess_list(dir);
 	free(dir);
 	cfg_free(&cf);
@@ -2361,6 +3590,23 @@ static int cmd_config(void)
 		free(u);
 	}
 	printf("model       %s\n", cf.model);
+	printf("thinking    %s\n", cf.thinking);
+	{
+		int i, j;
+
+		printf("providers   %d 家（当前 #%d）\n", cf.nprovs, cf.cur_pi);
+		for (i = 0; i < cf.nprovs; i++) {
+			provider *p = &cf.provs[i];
+
+			printf("  [%s] type=%s url=%s%s key=%s models=%d\n", p->name, p->type,
+			       *p->url ? p->url : "(默认)", *p->models_url ? " (自定义 models_url)" : "",
+			       (p->key && *p->key) || getenv(p->key_env && *p->key_env ? p->key_env : "") ?
+				       "(已设置)" : "(缺失)",
+			       p->nmodels);
+			for (j = 0; j < p->nmodels; j++) printf("      %s%s\n", p->models[j],
+								i == cf.cur_pi && !strcmp(p->models[j], cf.model) ? "  ← 当前" : "");
+		}
+	}
 	printf("key         %s\n", cfg_apikey(&cf) ? "(已设置)" : "(缺失！)");
 	printf("stream      %d\n", cf.stream);
 	printf("timeout     %d\n", cf.timeout);
@@ -2383,7 +3629,9 @@ static int cmd_config(void)
 
 int main(int argc, char **argv)
 {
+#ifndef _WIN32
 	signal(SIGPIPE, SIG_IGN);
+#endif
 	setlocale(LC_ALL, ""); /* ncursesw 要靠它认 UTF-8 */
 	sig_install();
 	sec_set_confirm(ask_confirm);

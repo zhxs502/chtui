@@ -15,6 +15,7 @@ typedef struct {
 	char *path;  /* 涉及的文件（shell 没有） */
 	int inside;  /* 在沙箱内吗；1 = 是 */
 	int audit;   /* 这次要不要强制记审计（拒绝/沙箱外） */
+	char *images; /* 图片：原样 JSON 数组文本（data URL），没有就是 NULL */
 } tool_res;
 
 /* 把启用工具的描述拼成请求体里的 "tools":[...]（不含外层 tools 键） */

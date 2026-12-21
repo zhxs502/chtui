@@ -7,6 +7,8 @@
 
 /* 沙箱外操作时用来问用户；返回 1 允许。没装 = 一律拒绝 */
 void sec_set_confirm(int (*fn)(const char *msg));
+/* 后台对话线程调用：没有人在看这个对话的输出，需要确认的沙箱外操作一律拒绝 */
+void sec_thread_quiet(int on);
 
 /* real 是已经 realpath 过的绝对路径。1 = 在沙箱内（或没配沙箱） */
 int sec_inside(const cfg *cf, const char *real);

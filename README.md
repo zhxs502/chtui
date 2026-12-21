@@ -427,3 +427,73 @@ write │ 整份覆盖写入文件                        │ 目标已存在时
   截断也改成对解析后的行做（`ml_cut`），顺带保留了截断处的样式。
 - **``` ```markdown 围栏**：模型很爱把表格包在 `markdown` 围栏里，之前当普通代码块原样输出，
   看着像「markdown 没渲染」。现在围栏写了 `markdown`/`md` 就照常解析。
+
+## Windows 构建（2026-12-20）
+
+- 环境：MinGW-w64 gcc（本机是 RedPanda 自带 gcc 11.5）+ `mingw32-make` + PATH 里的 `curl.exe`。
+- 仓库根目录跑 `mingw32-make` → `chtui.exe`。Makefile 检测 `OS=Windows_NT`，自动链接 `vendor/pdcurses/wincon/pdcurses.a`（PDCursesMod，WinCon 后端，库用 `WIDE=Y UTF8=Y` 编译）。源码在 `vendor/pdcurses/`，要重编库：`mingw32-make -C vendor/pdcurses/wincon -f Makefile WIDE=Y UTF8=Y libs`（`make clean` 不会删这个 .a）。
+- 编译器必须带 `-DPDC_WIDE -DPDC_FORCE_UTF8`（跟库的符号版本一致，Makefile 已写）。`src/chtui.manifest` 由 windres 嵌进 exe，声明 `activeCodePage=UTF-8`，中文路径和 argv 都按 UTF-8 走（需 Windows 10 1903+）。
+- 平台差异在 `src/compat.{h,c}` 和 `http.c`、`tool.c`、`sig.c` 的 `#ifdef _WIN32` 里：curl 子进程用 CreateProcess+管道；shell 用 `cmd.exe /d /s /c`（`shell.bin` 不是 cmd 时按 `-c` 拼，比如配 bash.exe）；超时 TerminateProcess；^C 走 SetConsoleCtrlHandler；没装 bash 时默认就是 cmd.exe 语法。
+- Windows TUI 用 PDCursesMod；命令菜单/快捷键/鼠标和 ncurses 一样。PDCurses 不发 KEY_RESIZE，靠 `wtimeout(100)` + `is_termresized()` 轮询。`mvaddstr` 的 UTF-8 由库的 `PDC_FORCE_UTF8` 处理；宽度 u8_width 在 Windows 自己算（MinGW wchar_t 16 位装不下 emoji）。
+- Linux/Android 分支不变：ncursesw + `-ltinfo`（`-ltinfo` 是 h3 Debian 链接时必须的）。
+- 自测：`chtui.exe --selftest` 在 Windows 11 / gcc 11.5 全过；同一份源码在 h3（armv7 / gcc 14 / ncursesw）`make && ./chtui --selftest` 全过（2026-12-20）。Windows 下自测临时目录取 `%TEMP%`，清理用 FindFirstFile 递归删；Linux 用 `$TMPDIR` 或 `/tmp`。
+- 限制：没在早于 Win10 1903 的系统上试；shell 工具的语法随 `shell.bin` 而定。
+
+## 多供应商 / 多模型 / 思考强度（2026-12-20）
+
+`config.json` 新增 `providers`（数组）和 `active`；旧的只有 `api` 的配置仍能用（自动当成一家隐式供应商，名字=协议名）。
+
+```json
+"providers": [
+  {"name":"amd","type":"openai","url":"https://.../v1/chat/completions",
+   "key":"","key_env":"CHTUI_API_KEY","models":["MiniCPM5-2B"],
+   "stream":true,"timeout":300,"max_tokens":4096,"headers":[],"params":{}},
+  {"name":"anthropic","type":"anthropic","key_env":"ANTHROPIC_API_KEY","models":[]}
+],
+"active": {"provider":"amd","model":"MiniCPM5-2B","thinking":"auto"}
+```
+
+- `type` 是协议：`openai` / `anthropic` / `gemini`；`url` 空就用该协议默认地址；`models_url` 可选，专门给 `/pull` 用。
+- **/model**：不带参数弹列表（所有供应商的所有模型，当前那条标 `← 当前`）；也可以 `/model 供应商/模型`（或唯一的模型名）直接切。切换会同时套用那一家的 url/协议/key/headers/params/stream/timeout。只改本次运行，重启回 `active`。
+- **/thinking**：`auto / off / low / medium / high`，不带参数弹列表，也可以 `/thinking high`。只改本次运行。映射：
+  - OpenAI 类：`reasoning_effort`（off→`none`；auto 不发）
+  - Anthropic：`thinking.budget_tokens`（low 1024 / medium 4096 / high 16384；max_tokens 会自动抬到 budget+4096 以满足 `max_tokens > budget`；off/auto 不发）
+  - Gemini：`generationConfig.thinkingConfig.thinkingBudget`（off 0 / low 1024 / medium 8192 / high 24576；auto 不发）
+  - 各家的档位是「预算」不是等价的强度；模型不支持该参数时非 auto 档会被服务端报错。
+- **/pull**：挨个 GET 所有供应商的模型清单。OpenAI/Anthropic 形状解析 `data[].id`；Gemini 解析 `models[].name` 并去掉 `models/` 前缀。成功的覆盖该家清单并把全部清单写到 `<bindir>/models.json`（启动时它覆盖 config 里的 models；删掉就回到配置初始清单）；**失败的那家原样保留**，全部失败则连 models.json 都不碰。清单地址推导：OpenAI 的 `.../chat/completions` → `.../models`，Anthropic 的 `.../messages` → `.../models`，Gemini 从 `.../models/<模型>:streamGenerateContent...` 推回 `.../models?pageSize=1000`；也可在供应商里直接写 `models_url`。
+- `--config` 会打印全部供应商、当前下标和各家的模型清单。
+- 没有 key 的供应商不再挡在启动口（只打一行提示），方便本地无鉴权网关。
+
+## read 看图（2026-12-20）
+
+`read` 遇到 `.png/.jpg/.jpeg/.gif/.webp` 扩展名时按图片处理：不切文本字符、直接读二进制、照常算 sha256 更新守卫、base64 成 data URL。大小上限 `tools.read_image_max_bytes`（默认 5MB）；返回给模型一句文本说明，图在 `tool_res.images` 和会话 JSONL 的 `"images":["data:image/png;base64,..."]` 里。
+
+发给模型时按各家摊开：
+
+| 协议 | 图片放哪 |
+|---|---|
+| OpenAI 类 | tool 消息后面追加一条 user 消息，`content` 数组是 `[text, image_url{data URL}]` |
+| Anthropic | `tool_result.content` 变成数组：text 块 + `image{source:{type:base64,media_type,data}}` 块 |
+| Gemini | `functionResponse` part 之后追加 `inlineData{mimeType,data}` part |
+
+- 模型必须是支持看图的；纯文本模型/provider 可能直接忽略或报错。
+- 会话重启后从 JSONL 原样恢复图片；auto-compact 估算 token 时把 base64 长度粗算进去，但摘要本身不带图。
+- 文本 read 的 `offset/limit`、守卫语义不变；看完图片也能 `write` 覆盖它（守卫里有二进制哈希）。
+
+## 同时多对话（TUI，2026-12-20）
+
+只在实际 TUI 里启用（真终端且没设 `CHTUI_PLAIN`）；管道 / `--ask` / `--chat` 非终端仍是单对话同步跑。
+
+- 输入一句回车就交给这个对话自己的后台线程，提示符立刻回来；等回复时可以 `/new` 开新对话继续发，或者 `^T` / `F2` 切到别的对话。当前看到的对话流式内容仍会实时刷新（主线程 100ms 轮询它的缓冲）。
+- 每个对话有自己的会话存档、输出缓冲（transcript）、系统提示；工具守卫表也是线程各自的（A 对话读过的文件不算 B 对话读过）。后台对话不碰屏幕，只往自己的缓冲里追加；切到谁就画谁。
+- 状态栏横幅：`[运行中]/[空闲] 对话 i/N · 模型 · 思考强度 · ^T/F2 切下一个 · F3 上一个`。后台对话完成时在当前对话里弹一条「对话 N 的回复好了（^T 或 F2 切过去看）」。
+- `^T` 或 `F2` 下一个对话，`F3` 上一个（在输入行里也能按）。
+- `/new` 新对话并切过去，旧对话留在后台跑；`/switch [序号|会话id片段]` 弹列表选或直接切；`/close` 关当前对话（必须没在跑；最后一个关掉会补一个空对话）。
+- `/cancel`（别名 `/stop`）取消当前对话正在跑的请求：置该对话自己的取消标记 + 杀它当前的子进程（curl/shell），别的对话不受影响；这一轮不存档（提示“已中断，这一轮没有存档”）。`^C` 在 TUI 里只清空输入。
+- `/resume [id]` 把存档作为新对话打开（如果那个存档已经在内存的某个对话里就直接切过去）；启动参数 `--resume` 打开第一个对话。
+- `/fork` 出来的新会话也作为一个新对话打开。
+- `/regen` 重发后回复在后台跑；`/compact` 以及 `/model` `/thinking` `/pull` `/policy` 在「有对话在跑」时会被拒绝（全局 cfg 不并发修改）。
+- `/exit`（`/quit` `/q`）：有对话在跑时第一下只提醒，第二下才取消全部、join 线程、退出。退出时会等后台线程收尾，删掉临时文件。
+- `/id` 带对话编号与运行状态；`/usage` 看当前对话的 token。
+- 限制：全局只有一套模型/思考强度配置（不是每个对话各自选模型）；上限 12 个对话；后台对话里需要用户确认的沙箱外操作一律拒绝（后台没人能确认）；`summary_model` 非空时自动压缩会临时改全局 `model` 字段，这时并发请求可能拿到摘要模型（默认 `summary_model` 为空，不受影响）。
+- 线程：Windows 用 `_beginthreadex`，Linux 用 pthread（Makefile 里 Linux 加了 `-pthread`）。

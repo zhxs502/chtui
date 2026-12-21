@@ -1,22 +1,25 @@
 #include "tool.h"
 
 #include <errno.h>
-#include <poll.h>
 #include <stdarg.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <poll.h>
+#include <sys/wait.h>
+#endif
 
+#include "compat.h"
 #include "hash.h"
 #include "text.h"
 #include "json.h"
 #include "sec.h"
 #include "sig.h"
 
-#define GUARD_SLOTS 4096
+#define GUARD_SLOTS 1024
 #define PATHBUF 4096
 
 /* ---------- 守卫表：realpath → 上次 read 时的 sha256 ---------- */
@@ -29,8 +32,9 @@ typedef struct {
 	int used;
 } gslot;
 
-static gslot g_tab[GUARD_SLOTS];
-static int g_count;
+/* 每个对话一个线程，各管各的守卫表：A 对话读过的文件不算 B 对话读过 */
+static _Thread_local gslot g_tab[GUARD_SLOTS];
+static _Thread_local int g_count;
 
 static unsigned int str_hash(const char *s)
 {
@@ -106,6 +110,20 @@ void tool_init(void)
 /* 解析成规范绝对路径。目标不存在时解父目录再拼上文件名。 */
 static int resolve(const char *p, char *out, int *exists)
 {
+#ifdef _WIN32
+	char tmp[PATHBUF];
+	char *q;
+
+	if (!p || !*p) return -1;
+	snprintf(tmp, sizeof tmp, "%s", p);
+	for (q = tmp; *q; q++)
+		if (*q == '\\') *q = '/';
+	if (!_fullpath(out, tmp, PATHBUF)) return -1;
+	for (q = out; *q; q++)
+		if (*q == '\\') *q = '/';
+	*exists = GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES;
+	return 0;
+#else
 	char tmp[PATHBUF], *slash;
 
 	if (!p || !*p) return -1;
@@ -130,12 +148,13 @@ static int resolve(const char *p, char *out, int *exists)
 	}
 	*exists = 0;
 	return 0;
+#endif
 }
 
 /* 读整个文件进内存。返回 0 成功 */
 static int slurp(const char *path, bstr *out, struct stat *st)
 {
-	int fd = open(path, O_RDONLY);
+	int fd = open(path, O_RDONLY | O_BINARY);
 	char buf[65536];
 	ssize_t r;
 
@@ -159,7 +178,11 @@ static int slurp(const char *path, bstr *out, struct stat *st)
 static void stat_key(const struct stat *st, size_t *size, long *mtime_ns)
 {
 	*size = (size_t)st->st_size;
+#ifdef _WIN32
+	*mtime_ns = (long)st->st_mtime;
+#else
 	*mtime_ns = (long)st->st_mtime * 1000000000L + (long)st->st_mtim.tv_nsec;
+#endif
 }
 
 /* 同目录 mkstemp → write → fsync → rename */
@@ -226,6 +249,67 @@ static void fail(tool_res *r, const char *fmt, ...)
 
 /* ---------- read ---------- */
 
+static int ci_equal(const char *a, const char *b)
+{
+	unsigned char ca, cb;
+
+	do {
+		ca = (unsigned char)*a++;
+		cb = (unsigned char)*b++;
+		if (ca >= 'A' && ca <= 'Z') ca += 'a' - 'A';
+		if (cb >= 'A' && cb <= 'Z') cb += 'a' - 'A';
+	} while (ca && ca == cb);
+	return ca == cb;
+}
+
+/* 按扩展名认图片类型；不是图片返回 NULL */
+static const char *image_mime_of(const char *path)
+{
+	const char *dot = strrchr(path, '.');
+
+	if (!dot) return NULL;
+	if (ci_equal(dot, ".png")) return "image/png";
+	if (ci_equal(dot, ".jpg") || ci_equal(dot, ".jpeg")) return "image/jpeg";
+	if (ci_equal(dot, ".gif")) return "image/gif";
+	if (ci_equal(dot, ".webp")) return "image/webp";
+	return NULL;
+}
+
+static char *b64_encode(const unsigned char *p, size_t n)
+{
+	static const char tb[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	char *out = xmalloc(((n + 2) / 3) * 4 + 1);
+	char *q = out;
+	size_t i = 0;
+
+	while (i + 2 < n) {
+		unsigned long v = ((unsigned long)p[i] << 16) | ((unsigned long)p[i + 1] << 8) | p[i + 2];
+
+		*q++ = tb[(v >> 18) & 63];
+		*q++ = tb[(v >> 12) & 63];
+		*q++ = tb[(v >> 6) & 63];
+		*q++ = tb[v & 63];
+		i += 3;
+	}
+	if (i + 1 == n) {
+		unsigned long v = (unsigned long)p[i] << 16;
+
+		*q++ = tb[(v >> 18) & 63];
+		*q++ = tb[(v >> 12) & 63];
+		*q++ = '=';
+		*q++ = '=';
+	} else if (i + 2 == n) {
+		unsigned long v = ((unsigned long)p[i] << 16) | ((unsigned long)p[i + 1] << 8);
+
+		*q++ = tb[(v >> 18) & 63];
+		*q++ = tb[(v >> 12) & 63];
+		*q++ = tb[(v >> 6) & 63];
+		*q++ = '=';
+	}
+	*q = 0;
+	return out;
+}
+
 static int tool_read(const cfg *cf, jdoc *d, tool_res *r)
 {
 	char path[PATHBUF];
@@ -241,6 +325,7 @@ static int tool_read(const cfg *cf, jdoc *d, tool_res *r)
 	long i;
 	bstr out;
 	char errbuf[512];
+	const char *mime;
 
 	if (!p) {
 		fail(r, "缺少 path 参数");
@@ -272,7 +357,16 @@ static int tool_read(const cfg *cf, jdoc *d, tool_res *r)
 		fail(r, "%s 不是普通文件", path);
 		return -1;
 	}
-	if ((size_t)st.st_size > cf->read_max) {
+	mime = image_mime_of(path);
+	if (mime) {
+		size_t lim = cf->read_image_max ? cf->read_image_max : 5 * 1024 * 1024;
+
+		if ((size_t)st.st_size > lim) {
+			fail(r, "%s 有 %lld 字节，超过图片上限 %zu，不给读", path,
+			     (long long)st.st_size, lim);
+			return -1;
+		}
+	} else if ((size_t)st.st_size > cf->read_max) {
 		fail(r, "%s 有 %lld 字节，超过读入上限 %zu，不给读（这纯粹是防手滑）", path,
 		     (long long)st.st_size, cf->read_max);
 		return -1;
@@ -283,7 +377,11 @@ static int tool_read(const cfg *cf, jdoc *d, tool_res *r)
 	}
 	/* 读前读后 stat 一致，否则可能读到半个文件 */
 	if (stat(path, &st2) || st2.st_size != st.st_size ||
-	    st2.st_mtim.tv_nsec != st.st_mtim.tv_nsec || st2.st_mtime != st.st_mtime) {
+	    st2.st_mtime != st.st_mtime
+#ifndef _WIN32
+	    || st2.st_mtim.tv_nsec != st.st_mtim.tv_nsec
+#endif
+	) {
 		bstr_free(&data);
 		fail(r, "读取期间 %s 被改了，重试一次", path);
 		return -1;
@@ -296,6 +394,26 @@ static int tool_read(const cfg *cf, jdoc *d, tool_res *r)
 	stat_key(&st, &size, &mtime_ns);
 	guard_put(path, sha, size, mtime_ns);
 	r->guard = xstrdup("hash_ok");
+
+	if (mime) {
+		/* 图片：编码成 data URL，文本只给一句说明 */
+		char *b64 = b64_encode((const unsigned char *)(data.s ? data.s : ""), data.len);
+		bstr img;
+
+		bstr_init(&img);
+		bstr_adds(&img, "[\"data:");
+		bstr_adds(&img, mime);
+		bstr_adds(&img, ";base64,");
+		bstr_adds(&img, b64);
+		bstr_adds(&img, "\"]");
+		free(b64);
+		r->images = bstr_steal(&img);
+		r->out = xasprintf("读了图片 %s（%s，%zu 字节）。图片内容已经随这条工具结果一起发给你了。",
+				   path, mime, size);
+		r->ok = 1;
+		bstr_free(&data);
+		return 0;
+	}
 
 	/* 按字符偏移切：offset 是 0 起的第几个字符，limit 是取多少个字符 */
 	bstr_init(&out);
@@ -551,6 +669,207 @@ out:
 
 /* ---------- shell ---------- */
 
+#ifdef _WIN32
+
+/* 按 MSVCRT 的规则给 argv 转义 */
+static void win_quote(bstr *b, const char *s)
+{
+	size_t i, n = strlen(s), bs = 0, k;
+
+	bstr_addc(b, '"');
+	for (i = 0; i < n; i++) {
+		char c = s[i];
+
+		if (c == '\\') {
+			bs++;
+			continue;
+		}
+		if (c == '"') {
+			for (k = 0; k < 2 * bs + 1; k++) bstr_addc(b, '\\');
+			bstr_addc(b, '"');
+			bs = 0;
+			continue;
+		}
+		for (k = 0; k < bs; k++) bstr_addc(b, '\\');
+		bs = 0;
+		bstr_addc(b, c);
+	}
+	for (k = 0; k < 2 * bs; k++) bstr_addc(b, '\\');
+	bstr_addc(b, '"');
+}
+
+static int tool_shell(const cfg *cf, jdoc *d, tool_res *r)
+{
+	char *cmd = arg_str(d, "command");
+	char *full, *cmdline, *why;
+	const char *bin, *base;
+	SECURITY_ATTRIBUTES sa;
+	HANDLE pr = NULL, pw = NULL, nulh = INVALID_HANDLE_VALUE;
+	STARTUPINFOA si;
+	PROCESS_INFORMATION pi;
+	DWORD ec = 0, w;
+	long long t0, deadline;
+	int is_cmd, killed = 0, interrupted = 0, done = 0;
+	bstr out;
+
+	if (!cmd) {
+		fail(r, "缺少 command 参数");
+		return -1;
+	}
+	if ((why = sec_shell_check(cf, cmd)) != NULL) {
+		fail(r, "%s", why);
+		free(why);
+		r->guard = xstrdup("denied");
+		r->audit = 1;
+		free(cmd);
+		return -1;
+	}
+	full = xasprintf("%s%s", cf->shell_prefix ? cf->shell_prefix : "", cmd);
+	free(cmd);
+	bin = (cf->shell_bin && *cf->shell_bin) ? cf->shell_bin : "cmd.exe";
+	{
+		FILE *tf = fopen(bin, "rb");
+
+		if (tf) fclose(tf);
+		else if (strchr(bin, '/') || strchr(bin, '\\')) bin = "cmd.exe";
+	}
+	base = strrchr(bin, '/');
+	if (!base) base = strrchr(bin, '\\');
+	base = base ? base + 1 : bin;
+	is_cmd = ci_equal(base, "cmd") || ci_equal(base, "cmd.exe");
+	if (is_cmd) {
+		cmdline = xasprintf("\"%s\" /d /s /c \"%s\"", bin, full);
+	} else {
+		bstr cb;
+
+		bstr_init(&cb);
+		win_quote(&cb, bin);
+		bstr_adds(&cb, " -c ");
+		win_quote(&cb, full);
+		cmdline = bstr_steal(&cb);
+	}
+
+	memset(&sa, 0, sizeof sa);
+	sa.nLength = sizeof sa;
+	sa.bInheritHandle = TRUE;
+	if (!CreatePipe(&pr, &pw, &sa, 0)) {
+		fail(r, "CreatePipe 失败：%lu", (unsigned long)GetLastError());
+		goto fail;
+	}
+	SetHandleInformation(pr, HANDLE_FLAG_INHERIT, 0);
+	nulh = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+			   OPEN_EXISTING, 0, NULL);
+	memset(&si, 0, sizeof si);
+	si.cb = sizeof si;
+	si.dwFlags = STARTF_USESTDHANDLES;
+	si.hStdInput = nulh;
+	si.hStdOutput = pw;
+	si.hStdError = pw;
+	memset(&pi, 0, sizeof pi);
+	if (!CreateProcessA(NULL, cmdline, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
+		fail(r, "CreateProcess 失败：%lu", (unsigned long)GetLastError());
+		CloseHandle(pw);
+		pw = NULL;
+		if (nulh != INVALID_HANDLE_VALUE) CloseHandle(nulh);
+		goto fail;
+	}
+	CloseHandle(pw);
+	pw = NULL;
+	if (nulh != INVALID_HANDLE_VALUE) CloseHandle(nulh);
+	CloseHandle(pi.hThread);
+	sig_child(pi.hProcess);
+
+	bstr_init(&out);
+	t0 = chtui_now_ms();
+	deadline = t0 + (long long)cf->shell_timeout * 1000;
+	while (!done) {
+		for (;;) {
+			DWORD avail = 0, got = 0;
+			char buf[8192];
+
+			if (!PeekNamedPipe(pr, NULL, 0, NULL, &avail, NULL)) {
+				done = 1;
+				break;
+			}
+			if (!avail) break;
+			if (!ReadFile(pr, buf, avail < sizeof buf ? avail : (DWORD)sizeof buf, &got,
+				      NULL) ||
+			    !got) {
+				done = 1;
+				break;
+			}
+			if (out.len < cf->shell_max_out) {
+				size_t room = cf->shell_max_out - out.len;
+
+				bstr_addn(&out, buf, (size_t)got < room ? (size_t)got : room);
+			}
+		}
+		if (done) break;
+		w = WaitForSingleObject(pi.hProcess, 15);
+		if (w == WAIT_OBJECT_0) {
+			done = 1;
+			break;
+		}
+		if (sig_hit()) interrupted = 1;
+		if (chtui_now_ms() >= deadline) {
+			if (!killed) {
+				TerminateProcess(pi.hProcess, 1);
+				killed = 1;
+			}
+			if (WaitForSingleObject(pi.hProcess, 2000) == WAIT_OBJECT_0) {
+				done = 1;
+				break;
+			}
+		}
+	}
+	/* 进程收尾后管道里可能还剩一点，读完 */
+	for (;;) {
+		DWORD avail = 0, got = 0;
+		char buf[8192];
+
+		if (!PeekNamedPipe(pr, NULL, 0, NULL, &avail, NULL) || !avail) break;
+		if (!ReadFile(pr, buf, avail < sizeof buf ? avail : (DWORD)sizeof buf, &got, NULL) ||
+		    !got)
+			break;
+		if (out.len < cf->shell_max_out) {
+			size_t room = cf->shell_max_out - out.len;
+
+			bstr_addn(&out, buf, (size_t)got < room ? (size_t)got : room);
+		}
+	}
+	CloseHandle(pr);
+	sig_child(0);
+	GetExitCodeProcess(pi.hProcess, &ec);
+	CloseHandle(pi.hProcess);
+	free(full);
+	free(cmdline);
+
+	r->guard = xstrdup("-");
+	r->ok = 1;
+	{
+		int code = killed ? 143 : (interrupted ? 130 : (int)ec);
+		bstr o;
+
+		bstr_init(&o);
+		bstr_addn(&o, out.s ? out.s : "", out.len);
+		if (out.len >= cf->shell_max_out)
+			bstr_addf(&o, "\n--- 输出被截断（上限 %zu 字节）", cf->shell_max_out);
+		if (killed) bstr_addf(&o, "\n--- 超时 %d 秒，已终止", cf->shell_timeout);
+		bstr_addf(&o, "\n[退出码 %d]", code);
+		r->out = bstr_steal(&o);
+		r->note = xasprintf("退出码 %d%s", code, killed ? " 超时" : (interrupted ? " 中断" : ""));
+	}
+	bstr_free(&out);
+	return 0;
+
+fail:
+	free(full);
+	free(cmdline);
+	return -1;
+}
+
+#else
+
 static int tool_shell(const cfg *cf, jdoc *d, tool_res *r)
 {
 	char *cmd = arg_str(d, "command");
@@ -686,6 +1005,7 @@ static int tool_shell(const cfg *cf, jdoc *d, tool_res *r)
 	bstr_free(&out);
 	return 0;
 }
+#endif
 
 /* ---------- 分发 ---------- */
 
@@ -693,12 +1013,11 @@ int tool_run(const cfg *cf, const char *name, const char *args, tool_res *r)
 {
 	jdoc d;
 	int rc;
-	struct timespec t0, t1;
-	long ms;
+	long t0, ms;
 
 	memset(r, 0, sizeof *r);
 	r->inside = 1;
-	clock_gettime(CLOCK_MONOTONIC, &t0);
+	t0 = chtui_now_ms();
 	if (!args) args = "{}";
 	if (jdoc_parse(&d, args, strlen(args))) {
 		fail(r, "工具参数不是合法 JSON：%s", args);
@@ -721,11 +1040,16 @@ int tool_run(const cfg *cf, const char *name, const char *args, tool_res *r)
 		char *nl = strchr(r->out, '\n');
 
 		r->note = nl ? xstrndup(r->out, (size_t)(nl - r->out)) : xstrdup(r->out);
-		if (strlen(r->note) > 100) r->note[100] = 0;
+		if (strlen(r->note) > 100) {
+			size_t n = 100;
+
+			/* 收在字符边界上，别把 UTF-8 劈开 */
+			while (n > 0 && ((unsigned char)r->note[n] & 0xC0) == 0x80) n--;
+			r->note[n] = 0;
+		}
 	}
 	jdoc_free(&d);
-	clock_gettime(CLOCK_MONOTONIC, &t1);
-	ms = (t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+	ms = chtui_now_ms() - t0;
 	sec_audit(cf, name, args, r->path, r->inside, r->audit, r->ok, r->guard, ms);
 	return rc;
 }
@@ -736,6 +1060,7 @@ void tool_res_free(tool_res *r)
 	free(r->note);
 	free(r->guard);
 	free(r->path);
+	free(r->images);
 	memset(r, 0, sizeof *r);
 }
 /* ---------- 给模型看的工具说明 ---------- */
@@ -744,7 +1069,9 @@ static const struct {
 	const char *name, *desc, *params;
 } k_specs[] = {
 	{"read",
-	 "读一个文本文件。返回内容 + 总字符数/字节数。文件超过读入上限会被拒绝。"
+	 "读一个文本文件（返回内容 + 总字符数/字节数；文件超过读入上限会被拒绝）；"
+	 "也能读图片（.png/.jpg/.jpeg/.gif/.webp）：图片会作为图像内容发给你，"
+	 "需要当前模型支持看图。"
 	 "改文件之前必须先 read 一遍（守卫要求）。",
 	 "{\"type\":\"object\",\"properties\":{"
 	 "\"path\":{\"type\":\"string\",\"description\":\"绝对路径\"},"
@@ -845,7 +1172,7 @@ static int load_specs(const cfg *cf, tspec *out, int max)
 	int n = 0, i, j;
 
 	if (cf->schema_file && *cf->schema_file) {
-		char *p = cf->schema_file[0] == '/'
+		char *p = chtui_path_abs(cf->schema_file)
 				  ? xstrdup(cf->schema_file)
 				  : xasprintf("%s/%s", cf->bindir ? cf->bindir : ".", cf->schema_file);
 

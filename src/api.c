@@ -10,10 +10,9 @@ msg msg_make(const char *role, const char *content)
 {
 	msg m;
 
+	memset(&m, 0, sizeof m);
 	m.role = xstrdup(role);
 	m.content = content ? xstrdup(content) : NULL;
-	m.tool_calls = NULL;
-	m.tool_call_id = NULL;
 	return m;
 }
 
@@ -23,7 +22,9 @@ void msg_free(msg *m)
 	free(m->content);
 	free(m->tool_calls);
 	free(m->tool_call_id);
-	m->role = m->content = m->tool_calls = m->tool_call_id = NULL;
+	free(m->name);
+	free(m->images);
+	memset(m, 0, sizeof *m);
 }
 
 int api_provider(const cfg *cf)
@@ -31,6 +32,93 @@ int api_provider(const cfg *cf)
 	if (cf->provider && !strcmp(cf->provider, "anthropic")) return PROV_ANTHROPIC;
 	if (cf->provider && !strcmp(cf->provider, "gemini")) return PROV_GEMINI;
 	return PROV_OPENAI;
+}
+
+/* ---------- 图片小工具 ---------- */
+
+/* 把 data URL 拆成 MIME 和 base64 正文。成功返回 0 */
+static int split_data_url(const char *u, char *mime, size_t mimez, const char **b64,
+			  size_t *b64len)
+{
+	const char *semi, *comma;
+	size_t ml;
+
+	if (!u || strncmp(u, "data:", 5)) return -1;
+	semi = strstr(u + 5, ";base64,");
+	if (!semi) return -1;
+	ml = (size_t)(semi - (u + 5));
+	if (ml + 1 > mimez) return -1;
+	memcpy(mime, u + 5, ml);
+	mime[ml] = 0;
+	comma = semi + 8;
+	*b64 = comma;
+	*b64len = strlen(comma);
+	return 0;
+}
+
+/* 依次回调每张图的 data URL。返回张数 */
+static int each_image(const char *images, void (*fn)(void *ud, const char *url), void *ud)
+{
+	jdoc d;
+	int i, cnt = 0;
+
+	if (!images || !*images) return 0;
+	if (jdoc_parse(&d, images, strlen(images))) return 0;
+	if (d.t->type != JSMN_ARRAY) {
+		jdoc_free(&d);
+		return 0;
+	}
+	for (i = 0; i < ja_len(d.t); i++) {
+		const jsmntok_t *v = ja_get(d.t, i);
+		char *u;
+
+		if (!v || v->type != JSMN_STRING) continue;
+		u = jt_dup(d.js, v);
+		fn(ud, u);
+		free(u);
+		cnt++;
+	}
+	jdoc_free(&d);
+	return cnt;
+}
+
+static void oai_image_block(void *ud, const char *url)
+{
+	bstr *out = ud;
+
+	bstr_adds(out, ",{\"type\":\"image_url\",\"image_url\":{\"url\":");
+	jw_str(out, url);
+	bstr_adds(out, "}}");
+}
+
+static void ant_image_block(void *ud, const char *url)
+{
+	bstr *out = ud;
+	char mime[64];
+	const char *b64;
+	size_t bl;
+
+	if (split_data_url(url, mime, sizeof mime, &b64, &bl)) return;
+	bstr_adds(out, ",{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":");
+	jw_str(out, mime);
+	bstr_adds(out, ",\"data\":\"");
+	bstr_addn(out, b64, bl);
+	bstr_adds(out, "\"}}");
+}
+
+static void gem_image_block(void *ud, const char *url)
+{
+	bstr *out = ud;
+	char mime[64];
+	const char *b64;
+	size_t bl;
+
+	if (split_data_url(url, mime, sizeof mime, &b64, &bl)) return;
+	bstr_adds(out, ",{\"inlineData\":{\"mimeType\":");
+	jw_str(out, mime);
+	bstr_adds(out, ",\"data\":\"");
+	bstr_addn(out, b64, bl);
+	bstr_adds(out, "\"}}");
 }
 
 /* ---------- OpenAI ---------- */
@@ -62,6 +150,13 @@ static void build_openai(bstr *out, const cfg *cf, const msg *msgs, int n, int s
 			jw_str(out, msgs[i].tool_call_id);
 		}
 		bstr_addc(out, '}');
+		/* tool 消息不能带图：图片作为紧跟着的一条 user 消息发 */
+		if (msgs[i].images && *msgs[i].images) {
+			bstr_adds(out,
+				  ",{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"read 工具返回的图片：\"}");
+			each_image(msgs[i].images, oai_image_block, out);
+			bstr_adds(out, "]}");
+		}
 	}
 	bstr_addc(out, ']');
 	bstr_addf(out, ",\"stream\":%s", stream ? "true" : "false");
@@ -73,6 +168,12 @@ static void build_openai(bstr *out, const cfg *cf, const msg *msgs, int n, int s
 	if (cf->params && *cf->params) {
 		bstr_addc(out, ',');
 		bstr_adds(out, cf->params);
+	}
+	if (cf->thinking && *cf->thinking && strcmp(cf->thinking, "auto")) {
+		const char *eff = !strcmp(cf->thinking, "off") ? "none" : cf->thinking;
+
+		bstr_adds(out, ",\"reasoning_effort\":");
+		jw_str(out, eff);
 	}
 	bstr_addc(out, '}');
 }
@@ -133,8 +234,15 @@ static void build_anthropic(bstr *out, const cfg *cf, const msg *msgs, int n, in
 			role = "user"; /* Anthropic 把工具结果放进 user 消息 */
 			bstr_adds(&blocks, "{\"type\":\"tool_result\",\"tool_use_id\":");
 			jw_str(&blocks, x->tool_call_id ? x->tool_call_id : "");
-			bstr_adds(&blocks, ",\"content\":");
-			jw_str(&blocks, x->content ? x->content : "");
+			if (x->images && *x->images) {
+				bstr_adds(&blocks, ",\"content\":[{\"type\":\"text\",\"text\":");
+				jw_str(&blocks, x->content ? x->content : "");
+				each_image(x->images, ant_image_block, &blocks);
+				bstr_addc(&blocks, ']');
+			} else {
+				bstr_adds(&blocks, ",\"content\":");
+				jw_str(&blocks, x->content ? x->content : "");
+			}
 			bstr_addc(&blocks, '}');
 		} else {
 			role = (char *)x->role;
@@ -143,6 +251,7 @@ static void build_anthropic(bstr *out, const cfg *cf, const msg *msgs, int n, in
 				jw_str(&blocks, x->content);
 				bstr_addc(&blocks, '}');
 			}
+			if (x->images && *x->images) each_image(x->images, ant_image_block, &blocks);
 			if (x->tool_calls) {
 				jdoc d;
 
@@ -188,7 +297,20 @@ static void build_anthropic(bstr *out, const cfg *cf, const msg *msgs, int n, in
 
 	bstr_adds(out, "{\"model\":");
 	jw_str(out, cf->model);
-	bstr_addf(out, ",\"max_tokens\":%d", cf->max_tokens > 0 ? cf->max_tokens : 4096);
+	{
+		int mt = cf->max_tokens > 0 ? cf->max_tokens : 4096;
+		int budget = 0;
+		const char *tk = cf->thinking ? cf->thinking : "auto";
+
+		if (!strcmp(tk, "low")) budget = 1024;
+		else if (!strcmp(tk, "medium")) budget = 4096;
+		else if (!strcmp(tk, "high")) budget = 16384;
+		if (budget && mt <= budget) mt = budget + 4096; /* Anthropic 要求 max_tokens > budget */
+		bstr_addf(out, ",\"max_tokens\":%d", mt);
+		if (budget)
+			bstr_addf(out, ",\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":%d}",
+				  budget);
+	}
 	if (sys.len) {
 		bstr_adds(out, ",\"system\":");
 		jw_str(out, sys.s);
@@ -627,6 +749,7 @@ static void build_gemini(bstr *out, const cfg *cf, const msg *msgs, int n, int s
 			role = !strcmp(x->role, "assistant") ? "model" : "user";
 			gemini_parts(&parts, x);
 		}
+		if (x->images && *x->images) each_image(x->images, gem_image_block, &parts);
 		(void)start;
 		if (nm > 0 && !strcmp(m[nm - 1].role, role)) {
 			if (parts.len) {
@@ -660,8 +783,20 @@ static void build_gemini(bstr *out, const cfg *cf, const msg *msgs, int n, int s
 		bstr_adds(out, ",\"tools\":");
 		tool_schema(out, cf, 2);
 	}
-	bstr_addf(out, ",\"generationConfig\":{\"maxOutputTokens\":%d}",
+	bstr_addf(out, ",\"generationConfig\":{\"maxOutputTokens\":%d",
 		  cf->max_tokens > 0 ? cf->max_tokens : 4096);
+	{
+		const char *tk = cf->thinking ? cf->thinking : "auto";
+		int budget = -1;
+
+		if (!strcmp(tk, "off")) budget = 0;
+		else if (!strcmp(tk, "low")) budget = 1024;
+		else if (!strcmp(tk, "medium")) budget = 8192;
+		else if (!strcmp(tk, "high")) budget = 24576;
+		if (budget >= 0)
+			bstr_addf(out, ",\"thinkingConfig\":{\"thinkingBudget\":%d}", budget);
+	}
+	bstr_addc(out, '}');
 	bstr_addc(out, '}');
 	bstr_free(&sys);
 	for (i = 0; i < nm; i++) bstr_free(&m[i].parts);

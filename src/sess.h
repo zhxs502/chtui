@@ -13,6 +13,7 @@ typedef struct {
 	char *role, *content, *reasoning;
 	char *tool_calls; /* 原样 JSON 数组文本 */
 	char *tool_call_id, *name;
+	char *images; /* 原样 JSON 数组文本：["data:image/png;base64,..."] */
 	long line; /* 在原文件里的行号，从 1 起；regen 用 */
 } smsg;
 

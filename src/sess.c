@@ -8,6 +8,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "compat.h"
 #include "hash.h"
 #include "json.h"
 #include "util.h"
@@ -34,10 +35,16 @@ static int mkdir_p(const char *path)
 	size_t i, n = strlen(p);
 	int rc = 0;
 
+	for (i = 0; i < n; i++)
+		if (p[i] == '\\') p[i] = '/';
 	for (i = 1; i <= n; i++) {
 		if (p[i] != '/' && p[i]) continue;
 		p[i] = 0;
+#ifdef _WIN32
+		if (_mkdir(p) && GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES) rc = -1;
+#else
 		if (mkdir(p, 0700) && errno != EEXIST) rc = -1;
+#endif
 		p[i] = '/';
 		if (rc) break;
 	}
@@ -48,6 +55,12 @@ static int mkdir_p(const char *path)
 static void rand_hex(char *out, size_t nhex)
 {
 	unsigned char b[8] = {0};
+#ifdef _WIN32
+	unsigned long long v = GetTickCount64() ^ ((unsigned long long)_getpid() << 32) ^
+			       ((unsigned long long)rand() << 7);
+
+	memcpy(b, &v, sizeof b);
+#else
 	int fd = open("/dev/urandom", O_RDONLY);
 
 	if (fd >= 0) {
@@ -58,6 +71,7 @@ static void rand_hex(char *out, size_t nhex)
 
 		memcpy(b, &t, sizeof b < sizeof t ? sizeof b : sizeof t);
 	}
+#endif
 	hash_tohex(b, (nhex + 1) / 2, out);
 }
 
@@ -87,6 +101,10 @@ static void msg_line(bstr *b, const smsg *m)
 	if (m->name) {
 		bstr_adds(b, ",\"name\":");
 		jw_str(b, m->name);
+	}
+	if (m->images && *m->images) {
+		bstr_adds(b, ",\"images\":");
+		bstr_adds(b, m->images);
 	}
 	bstr_addc(b, '}');
 }
@@ -171,7 +189,7 @@ sess *sess_create(const char *dir, const char *parent, const cfg *cf, const char
 		s->dir = xstrdup(dir);
 		if (mkdir_p(dir)) die("建不了会话目录：%s (%s)", dir, strerror(errno));
 	}
-	localtime_r(&now, &tm);
+	chtui_localtime_r(&now, &tm);
 	strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
 	rand_hex(hex, 4);
 	s->id = xasprintf("%s-%s", stamp, hex);
@@ -215,7 +233,7 @@ sess *sess_create(const char *dir, const char *parent, const cfg *cf, const char
 static void sess_open_file(sess *s)
 {
 	if (s->fd >= 0 || !s->dir) return;
-	s->fd = open(s->path, O_WRONLY | O_CREAT | O_APPEND, 0600);
+	s->fd = open(s->path, O_WRONLY | O_CREAT | O_APPEND | O_BINARY, 0600);
 	if (s->fd < 0) die("建不了会话文件：%s (%s)", s->path, strerror(errno));
 	if (s->head.len) {
 		write_all(s->fd, s->head.s, s->head.len);
@@ -234,6 +252,7 @@ static void smsg_free(smsg *m)
 	free(m->tool_calls);
 	free(m->tool_call_id);
 	free(m->name);
+	free(m->images);
 	memset(m, 0, sizeof *m);
 }
 
@@ -359,6 +378,8 @@ sess *sess_load(const char *path, char *err, size_t errsz)
 			if (v && v->type == JSMN_STRING) m.tool_call_id = jt_dup(d.js, v);
 			v = jo_get(d.js, d.t, "name");
 			if (v && v->type == JSMN_STRING) m.name = jt_dup(d.js, v);
+			v = jo_get(d.js, d.t, "images");
+			if (v && v->type == JSMN_ARRAY) m.images = tok_slice(d.js, v);
 			if (!m.role) m.role = xstrdup("user");
 			sess_push(s, &m);
 		} else if (t && jt_eq(d.js, t, "compact")) {
@@ -396,7 +417,7 @@ sess *sess_load(const char *path, char *err, size_t errsz)
 		s->id = dot && dot > b ? xstrndup(b, (size_t)(dot - b)) : xstrdup(b);
 	}
 	/* 续写：重新以 append 方式打开 */
-	s->fd = open(path, O_WRONLY | O_APPEND);
+	s->fd = open(path, O_WRONLY | O_APPEND | O_BINARY);
 	{
 		const char *b = strrchr(path, '/');
 
@@ -419,6 +440,7 @@ static smsg *push_copy(sess *s, const smsg *m)
 	k.tool_calls = m->tool_calls ? xstrdup(m->tool_calls) : NULL;
 	k.tool_call_id = m->tool_call_id ? xstrdup(m->tool_call_id) : NULL;
 	k.name = m->name ? xstrdup(m->name) : NULL;
+	k.images = m->images ? xstrdup(m->images) : NULL;
 	/* line==0 表示「还没落盘」。不落盘的纯内存会话（dir==NULL）没有真行号，
 	   给个虚拟序号，省得 sess_commit 把它当成待写的一直留着 */
 	k.line = s->dir ? 0 : s->n + 1;
@@ -699,12 +721,17 @@ char *sess_regen(sess *s, int nth, char *err, size_t errsz)
 			return NULL;
 		}
 	}
+	/* Windows 不允许替换还开着的文件，先关掉句柄再重写 */
+	if (s->fd >= 0) {
+		close(s->fd);
+		s->fd = -1;
+	}
 	if (truncate_file(s->path, line - 1, err, errsz)) {
 		free(text);
+		s->fd = open(s->path, O_WRONLY | O_APPEND | O_BINARY);
 		return NULL;
 	}
-	if (s->fd >= 0) close(s->fd);
-	s->fd = open(s->path, O_WRONLY | O_APPEND);
+	s->fd = open(s->path, O_WRONLY | O_APPEND | O_BINARY);
 	if (s->fd < 0) {
 		snprintf(err, errsz, "重新打开 %s 失败", s->path);
 		free(text);
@@ -728,6 +755,8 @@ static msg mk_msg(const smsg *m)
 	o.content = m->content ? xstrdup(m->content) : NULL;
 	o.tool_calls = m->tool_calls ? xstrdup(m->tool_calls) : NULL;
 	o.tool_call_id = m->tool_call_id ? xstrdup(m->tool_call_id) : NULL;
+	o.name = m->name ? xstrdup(m->name) : NULL;
+	o.images = m->images ? xstrdup(m->images) : NULL;
 	return o;
 }
 
@@ -751,6 +780,8 @@ msg *sess_to_msgs(const sess *s, int *n)
 				       s->cm.summary);
 		sm.tool_calls = NULL;
 		sm.tool_call_id = NULL;
+		sm.name = NULL;
+		sm.images = NULL;
 		out[k++] = sm;
 	}
 	for (i = to; i < s->n; i++) out[k++] = mk_msg(&s->m[i]);
@@ -779,6 +810,7 @@ long sess_est_tokens(const sess *s, int from, int to)
 		}
 		est += ascii / 4 + wide;
 		if (s->m[i].tool_calls) est += (long)strlen(s->m[i].tool_calls) / 4;
+		if (s->m[i].images) est += (long)strlen(s->m[i].images) / 4; /* 图片按 base64 字长粗估 */
 	}
 	return est;
 }
