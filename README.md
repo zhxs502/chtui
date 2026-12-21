@@ -497,3 +497,7 @@ write │ 整份覆盖写入文件                        │ 目标已存在时
 - `/id` 带对话编号与运行状态；`/usage` 看当前对话的 token。
 - 限制：全局只有一套模型/思考强度配置（不是每个对话各自选模型）；上限 12 个对话；后台对话里需要用户确认的沙箱外操作一律拒绝（后台没人能确认）；`summary_model` 非空时自动压缩会临时改全局 `model` 字段，这时并发请求可能拿到摘要模型（默认 `summary_model` 为空，不受影响）。
 - 线程：Windows 用 `_beginthreadex`，Linux 用 pthread（Makefile 里 Linux 加了 `-pthread`）。
+
+## License
+
+[MITNC-1.0](https://github.com/the-shop/mitnc)。`vendor/` 下的第三方组件保留各自原许可。
